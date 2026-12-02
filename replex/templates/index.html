@@ -56,6 +56,32 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
 .hb.edited{background:#ffb45422;color:var(--amber);border-color:#ffb45466}
 .hexedit .asc{color:var(--mut);font-family:var(--mono);font-size:12.5px;padding-left:12px;white-space:pre}
 .hexhint{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.searchbar{display:flex;gap:12px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
+.searchbar input{flex:1;min-width:220px;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit}
+.searchbar input:focus{outline:2px solid var(--uv);outline-offset:1px;border-color:transparent}
+.searchbar .sigcount{color:var(--mut);font-size:12.5px}
+.chatcard{display:flex;flex-direction:column;height:min(70vh,720px);padding:0;overflow:hidden}
+.chatlog{flex:1;overflow-y:auto;padding:22px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg{max-width:88%;padding:12px 16px;border-radius:15px;line-height:1.6;word-break:break-word}
+.msg.user{align-self:flex-end;background:linear-gradient(135deg,#b6a8ff,#7f6af5);color:#120d33;border-bottom-right-radius:4px;font-weight:600}
+.msg.bot{align-self:flex-start;background:var(--panel2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.bot strong{color:#c9c0ff}.msg.bot code{font-family:var(--mono);font-size:12.5px;background:#0b1020;border:1px solid var(--line);padding:1px 6px;border-radius:5px;color:var(--amber)}
+.msg.bot pre{background:#0b1020;border:1px solid var(--line);padding:12px;border-radius:10px;overflow-x:auto;margin:8px 0}
+.msg.bot pre code{background:none;border:0;padding:0;color:#d8ddff}
+.msg.bot ul{margin:6px 0;padding-left:20px}.msg.bot li{margin:3px 0}
+.msg .src{display:inline-block;margin-top:8px;font-size:11px;color:var(--mut);letter-spacing:.03em;text-transform:uppercase}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding:0 20px 14px}
+.chip{all:unset;cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:7px 12px;font-size:12.5px;color:var(--mut);transition:.15s}
+.chip:hover{color:var(--tx);border-color:var(--uv);box-shadow:0 0 14px #9d8cff33}
+.chatctx{padding:10px 20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chatctx b{color:var(--tx)}
+.chatform{display:flex;gap:10px;padding:14px 20px;border-top:1px solid var(--line);align-items:flex-end}
+.chatinput{flex:1;resize:none;min-height:46px;max-height:140px;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;line-height:1.4}
+.chatinput:focus{outline:2px solid var(--uv);outline-offset:1px;border-color:transparent}
+.typing{display:inline-flex;gap:5px;align-items:center;padding:4px 2px}.typing i{width:6px;height:6px;border-radius:50%;background:var(--uv);animation:ty 1s infinite ease-in-out}.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes ty{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.chatlog::-webkit-scrollbar{width:9px}.chatlog::-webkit-scrollbar-thumb{background:var(--line);border-radius:9px}
+@media(max-width:640px){.msg{max-width:96%}.chatcard{height:72vh}}
 .scan{height:3px;background:linear-gradient(90deg,transparent,var(--uv),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:sc 1s linear infinite;border-radius:3px;margin:8px 0}
 @keyframes sc{from{background-position:-40% 0}to{background-position:140% 0}}
 @media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}}
@@ -72,6 +98,7 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
   <nav>
     <button class="act" data-v="work">File saya</button>
     <button data-v="sigs">Kamus signature</button>
+    <button data-v="chat">Tanya AI <span style="color:var(--uv)">✦</span></button>
   </nav>
   <div class="hist">PNG, JPEG, GIF, BMP, PDF, ZIP/DOCX/XLSX/PPTX, GZIP, WAV, SQLite, MP4/MKV/MP3 dan lainnya. File dihapus otomatis setelah 1 jam.</div>
 </aside>
@@ -82,8 +109,21 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
   <div id="busy" class="hidden"><div class="scan"></div><span class="mono" id="busyTxt">memindai...</span></div>
   <div id="res" class="hidden"></div>
 </section>
-<section id="sigs" class="hidden"><h1>Kamus signature</h1><p class="lead">Magic bytes yang dipakai untuk mengenali tipe file.</p>
+<section id="sigs" class="hidden"><h1>Kamus signature</h1><p class="lead">Magic bytes yang dipakai untuk mengenali tipe file. Cari berdasarkan nama, ekstensi, magic bytes, atau struktur.</p>
+  <div class="searchbar"><input id="sigSearch" type="search" placeholder="Cari: png, docx, 89 50, pdf, archive..." autocomplete="off"><span class="sigcount" id="sigCount"></span></div>
   <div class="card"><table id="sigTable"></table></div></section>
+<section id="chat" class="hidden"><h1>Tanya Replex AI <span style="color:var(--uv)">✦</span></h1>
+  <p class="lead">Tanya soal format file, arti error, atau langkah repair. Kalau ada file yang sedang dianalisa, AI otomatis memakainya sebagai konteks.</p>
+  <div class="card chatcard">
+    <div class="chatlog" id="chatLog"></div>
+    <div class="chips" id="chatChips"></div>
+    <div class="chatctx" id="chatCtx"></div>
+    <div class="chatform">
+      <textarea class="chatinput" id="chatInput" rows="1" placeholder="Tulis pertanyaan... (Enter untuk kirim, Shift+Enter baris baru)"></textarea>
+      <button class="btn" id="chatSend">Kirim</button>
+    </div>
+  </div>
+</section>
 </main>
 </div>
 <script>
@@ -91,7 +131,8 @@ const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>]/g,c=>({"&"
 const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
 let cur=null;
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x==b));
- $("#work").classList.toggle("hidden",b.dataset.v!="work");$("#sigs").classList.toggle("hidden",b.dataset.v!="sigs");if(b.dataset.v=="sigs")loadSigs()});
+ ["work","sigs","chat"].forEach(v=>$("#"+v).classList.toggle("hidden",v!=b.dataset.v));
+ if(b.dataset.v=="sigs")loadSigs();if(b.dataset.v=="chat")initChat()});
 const drop=$("#drop"),inp=$("#file");
 drop.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();inp.click()}};
 ["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("on")}));
@@ -134,6 +175,7 @@ function render(a){
  $("#res").classList.remove("hidden");
  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("act",x==b));["t1","t2","t3"].forEach(t=>$("#"+t).classList.toggle("hidden",t!=b.dataset.t))});
  $("#bRepair").onclick=repair;$("#bCarve").onclick=carve;$("#bHex").onclick=toggleHex;
+ updateChatCtx();
 }
 async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
 async function repair(){
@@ -227,9 +269,85 @@ async function applyHex(){
  if(r.error){btn.disabled=false;btn.textContent="Terapkan patch";$("#hexBox").insertAdjacentHTML("afterbegin",`<p class="err">${esc(r.error)}</p>`);return}
  cur=r;render(r);
 }
-let sigsLoaded=false;
-async function loadSigs(){if(sigsLoaded)return;sigsLoaded=true;const s=await (await fetch("/api/signatures")).json();
- $("#sigTable").innerHTML=`<tr><th>Tipe</th><th>Ekstensi</th><th>Offset</th><th>Magic bytes</th><th>Struktur</th></tr>`+s.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.exts.slice(0,3).join(", "))}</td><td class="mono">${x.magic_offset}</td><td class="mono" style="color:var(--uv)">${x.magic_hex}</td><td style="color:var(--mut)">${esc(x.desc)}</td></tr>`).join("")}
+let sigsLoaded=false,sigData=[];
+async function loadSigs(){
+ if(!sigsLoaded){sigsLoaded=true;sigData=await(await fetch("/api/signatures")).json();}
+ renderSigs();
+ $("#sigSearch").oninput=renderSigs;
+}
+function renderSigs(){
+ const q=($("#sigSearch").value||"").trim().toLowerCase();
+ const words=q.split(/\s+/).filter(Boolean);
+ const items=sigData.filter(x=>{
+  const hay=[x.name,x.exts.join(" "),x.magic_hex,x.desc,x.cat,x.key].join(" ").toLowerCase();
+  return words.every(w=>hay.includes(w));
+ });
+ $("#sigCount").textContent=`${items.length} dari ${sigData.length} signature`;
+ $("#sigTable").innerHTML=`<tr><th>Tipe</th><th>Ekstensi</th><th>Offset</th><th>Magic bytes</th><th>Struktur</th></tr>`+
+  (items.length?items.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.exts.slice(0,4).join(", "))}</td><td class="mono">${x.magic_offset}</td><td class="mono" style="color:var(--uv)">${esc(x.magic_hex)}</td><td style="color:var(--mut)">${esc(x.desc)}</td></tr>`).join(""):
+   `<tr><td colspan="5" style="color:var(--mut)">Tidak ada signature yang cocok dengan “${esc(q)}”.</td></tr>`);
+}
+let chatReady=false,chatBusy=false,chatHistory=[];
+function initChat(){
+ if(!chatReady){
+  chatReady=true;
+  addChat("assistant","Halo! Aku **Replex AI** ✦\n\nAku bisa menjelaskan format file, membaca hasil analisa, dan menyarankan langkah repair. Upload file dulu kalau mau jawaban yang spesifik.","local");
+  renderChips(["Apa itu magic bytes?","Kenapa CRC error?","Cara pakai hex editor?","Cara repair PDF?"]);
+ }
+ updateChatCtx();
+}
+function md(src){
+ let s=esc(src);const blocks=[];
+ s=s.replace(/```(?:\w+)?\n?([\s\S]*?)```/g,(m,code)=>{blocks.push(`<pre><code>${code}</code></pre>`);return `\u0000${blocks.length-1}\u0000`});
+ s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+ s=s.replace(/\*\*([^*]+)\*\*/g,"<strong>$1</strong>");
+ s=s.replace(/^[ \t]*[•\-*] (.+)$/gm,"<li>$1</li>");
+ s=s.replace(/(?:<li>.*<\/li>\n?)+/g,m=>`<ul>${m.replace(/\n/g,"")}</ul>`);
+ s=s.replace(/\n/g,"<br>");
+ s=s.replace(/\u0000(\d+)\u0000/g,(m,i)=>blocks[+i]);
+ return s;
+}
+function addChat(role,text,source){
+ const log=$("#chatLog");if(!log)return;
+ const div=document.createElement("div");div.className="msg "+(role=="user"?"user":"bot");
+ div.innerHTML=md(text)+(role!="user"&&source?`<span class="src">${source=="ai"?"AI online":"Replex AI"}</span>`:"");
+ log.appendChild(div);log.scrollTop=log.scrollHeight;return div;
+}
+function renderChips(items){
+ const box=$("#chatChips");if(!box)return;
+ box.innerHTML=(items||[]).map(x=>`<button class="chip">${esc(x)}</button>`).join("");
+ box.querySelectorAll(".chip").forEach(b=>b.onclick=()=>sendChat(b.textContent));
+}
+function updateChatCtx(){
+ const el=$("#chatCtx");if(!el)return;
+ el.innerHTML=cur?`Konteks aktif: <b>${esc(cur.name)}</b> <span class="pill ${cur.health=="ok"?"ok":"bad"}">${cur.health=="ok"?"sehat":"rusak"}</span>`:"Belum ada file. Upload file agar jawaban bisa spesifik.";
+}
+async function sendChat(text){
+ const input=$("#chatInput"),q=(text??input.value).trim();
+ if(!q||chatBusy)return;
+ if(!chatReady)initChat();
+ input.value="";chatBusy=true;$("#chatSend").disabled=true;
+ addChat("user",q);
+ const hist=chatHistory.slice(-12);
+ const typing=document.createElement("div");typing.className="msg bot";
+ typing.innerHTML='<span class="typing"><i></i><i></i><i></i></span>';
+ $("#chatLog").appendChild(typing);$("#chatLog").scrollTop=$("#chatLog").scrollHeight;
+ try{
+  const r=await post("/api/chat",{message:q,id:cur?cur.id:null,history:hist});
+  typing.remove();
+  if(r.error){addChat("assistant","**Gagal:** "+r.error)}
+  else{
+   addChat("assistant",r.reply,r.source);
+   chatHistory.push({role:"user",content:q});chatHistory.push({role:"assistant",content:r.reply});
+   if(chatHistory.length>24)chatHistory=chatHistory.slice(-24);
+   renderChips(r.suggestions||[]);
+  }
+ }catch(e){typing.remove();addChat("assistant","Koneksi ke AI gagal: "+e.message)}
+ chatBusy=false;$("#chatSend").disabled=false;input.focus();
+}
+$("#chatSend").onclick=()=>sendChat();
+$("#chatInput").addEventListener("keydown",e=>{if(e.key=="Enter"&&!e.shiftKey){e.preventDefault();sendChat()}});
+$("#chatInput").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=Math.min(140,e.target.scrollHeight)+"px"});
 </script>
 </body>
 </html>

@@ -2,6 +2,7 @@
 import io, os, shutil, time, uuid, zipfile
 from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.utils import secure_filename
+from . import ai
 from . import signatures as sg
 from .repair import repair_file
 from .structure import analyze, carve, hexdump
@@ -20,10 +21,20 @@ def _cleanup():
             shutil.rmtree(p, ignore_errors=True)
 
 def _job(jid):
-    jid = secure_filename(jid); d = os.path.join(DATA, jid)
+    jid = secure_filename(str(jid or "")); d = os.path.join(DATA, jid)
     if not os.path.isdir(d): return None, None
     src = next((f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))), None)
     return d, os.path.join(d, src) if src else None
+
+def _chat_context(a):
+    return {
+        "name": a.get("name"), "size": a.get("size"), "ext": a.get("ext"),
+        "detected": a.get("detected"), "probable": a.get("probable"),
+        "expected": a.get("expected"), "engine": a.get("engine"),
+        "health": a.get("health"), "issues": a.get("issues") or [],
+        "header_hex": a.get("header_hex"), "entropy": a.get("entropy"),
+        "structure": (a.get("structure") or [])[:10],
+    }
 
 @app.route("/")
 def index():
@@ -101,6 +112,25 @@ def api_patch():
     a = analyze(src); a["id"] = body.get("id")
     a["patched"] = applied; a["patched_offsets"] = sorted(set(touched))[:64]
     return jsonify(a)
+
+@app.post("/api/chat")
+def api_chat():
+    body = request.get_json(force=True) or {}
+    message = str(body.get("message", "")).strip()
+    if not message:
+        return jsonify(error="Pertanyaan masih kosong"), 400
+    if len(message) > 4000:
+        return jsonify(error="Pertanyaan terlalu panjang (maks 4000 karakter)"), 400
+    history = body.get("history") or []
+    if not isinstance(history, list): history = []
+    context = None
+    _, src = _job(body.get("id", ""))
+    if src:
+        try: context = _chat_context(analyze(src))
+        except Exception: context = None
+    reply, source, suggestions = ai.answer(message, context, history)
+    return jsonify(reply=reply, source=source, suggestions=suggestions,
+                   has_context=bool(context))
 
 @app.post("/api/carve")
 def api_carve():

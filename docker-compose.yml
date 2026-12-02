@@ -1,5 +1,5 @@
 services:
-  # Web GUI -> http://localhost:8080
+  # Web GUI -> http://localhost:8989
   replex-web:
     build: .
     image: replex:latest
@@ -7,6 +7,11 @@ services:
     ports: ["8989:8989"]
     environment:
       REPLEX_MAX_MB: "512"
+      # Opsional: isi API key OpenAI-compatible untuk jawaban AI online.
+      # Tanpa key, chat tetap jalan memakai mesin pengetahuan lokal Replex.
+      REPLEX_AI_API_KEY: ${REPLEX_AI_API_KEY:-}
+      REPLEX_AI_BASE_URL: ${REPLEX_AI_BASE_URL:-https://api.openai.com/v1}
+      REPLEX_AI_MODEL: ${REPLEX_AI_MODEL:-gpt-4o-mini}
     volumes:
       - replex_jobs:/data
     restart: unless-stopped

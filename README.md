@@ -21,3 +21,19 @@ selama data chunk masih terbaca.
 Setelah file diunggah, pilih **Repair manual (hex)** untuk membuka hex editor.
 Ubah byte yang diinginkan, tekan **Terapkan patch**, lalu jalankan
 **Repair otomatis** lagi. Salinan file asli disimpan di dalam job.
+
+**Kamus signature + pencarian**
+Menu **Kamus signature** punya kotak pencarian untuk memfilter berdasarkan nama
+tipe, ekstensi, magic bytes, kategori, atau deskripsi struktur.
+
+**Chat AI**
+Menu **Tanya AI** membuka asisten Replex. Tanpa konfigurasi, chat memakai mesin
+pengetahuan lokal (kamus signature + hasil analisa file aktif). Untuk memakai
+LLM OpenAI-compatible, set environment berikut:
+
+    REPLEX_AI_API_KEY=sk-...
+    REPLEX_AI_BASE_URL=https://api.openai.com/v1   # opsional
+    REPLEX_AI_MODEL=gpt-4o-mini                    # opsional
+
+Kalau file sedang dianalisa, konteks file otomatis dikirim ke asisten sehingga
+jawabannya spesifik ke kondisi file tersebut.
