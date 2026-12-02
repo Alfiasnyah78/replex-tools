@@ -1,0 +1,4 @@
+flask>=3.0
+gunicorn>=22.0
+rich>=13.7
+pillow>=10.3

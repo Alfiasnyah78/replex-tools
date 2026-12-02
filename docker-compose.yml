@@ -1,0 +1,32 @@
+services:
+  # Web GUI -> http://localhost:8080
+  replex-web:
+    build: .
+    image: replex:latest
+    container_name: replex-web
+    ports: ["8080:8080"]
+    environment:
+      REPLEX_MAX_MB: "512"
+    volumes:
+      - replex_jobs:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # CLI interaktif -> docker compose run --rm replex-cli
+  replex-cli:
+    build: .
+    image: replex:latest
+    profiles: ["cli"]
+    stdin_open: true
+    tty: true
+    working_dir: /work
+    command: ["python", "-m", "replex"]
+    volumes:
+      - ./files:/work          # taruh file rusak di ./files, hasil di ./files/replex_output
+
+volumes:
+  replex_jobs:

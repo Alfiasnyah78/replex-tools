@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replex - forensic file repair</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔦</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0d1220;--panel:#151c31;--panel2:#1b2440;--line:#27314f;--uv:#9d8cff;--amber:#ffb454;--ok:#6ee7a8;--bad:#ff6b81;--tx:#e6e9f5;--mut:#8a93b2;
+--ui:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;background:var(--ink);color:var(--tx);font:15px/1.5 var(--ui)}
+body{min-height:100vh;background:radial-gradient(900px 500px at 85% -10%,#2a2160 0,transparent 60%),var(--ink)}
+.app{display:grid;grid-template-columns:320px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);padding:28px 22px;display:flex;flex-direction:column;gap:22px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{font-weight:800;font-size:30px;letter-spacing:-.02em}.brand span{color:var(--uv);text-shadow:0 0 18px #9d8cffaa}
+.tag{color:var(--mut);margin-top:-14px;font-size:13px}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;transition:.2s;background:var(--panel)}
+.drop:hover,.drop.on{border-color:var(--uv);box-shadow:0 0 0 4px #9d8cff22,inset 0 0 40px #9d8cff14}
+.drop b{display:block;font-size:17px}.drop small{color:var(--mut)}
+nav{display:flex;flex-direction:column;gap:4px}
+nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--mut)}
+nav button:hover{background:var(--panel)}nav button.act{background:var(--panel2);color:var(--tx)}
+nav button:focus-visible,.btn:focus-visible,select:focus-visible{outline:2px solid var(--uv);outline-offset:2px}
+.hist{color:var(--mut);font-size:12.5px}
+main{padding:34px clamp(18px,4vw,56px);max-width:1100px;width:100%}
+h1{font-size:clamp(26px,3.4vw,40px);margin:0 0 6px;letter-spacing:-.02em;font-weight:800}
+.lead{color:var(--mut);max-width:60ch;margin:0 0 26px}
+.sig{font-family:var(--mono);font-size:clamp(18px,2.6vw,30px);letter-spacing:.06em;color:var(--uv);text-shadow:0 0 22px #9d8cffb0;margin:10px 0 4px;word-break:break-all}
+.sig i{font-style:normal;color:var(--mut);text-shadow:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.pill{padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600}
+.pill.ok{background:#6ee7a822;color:var(--ok)}.pill.bad{background:#ff6b8122;color:var(--bad)}.pill.n{background:var(--panel2);color:var(--mut)}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:6px 14px;font-size:14px}.kv dt{color:var(--mut)}.kv dd{margin:0;word-break:break-all}
+.mono{font-family:var(--mono);font-size:12.5px}
+.btn{all:unset;cursor:pointer;padding:11px 20px;border-radius:10px;background:var(--uv);color:#120d33;font-weight:800;transition:.15s}
+.btn:hover{filter:brightness(1.1);box-shadow:0 0 24px #9d8cff66}.btn.ghost{background:var(--panel2);color:var(--tx);font-weight:600}
+.btn[disabled]{opacity:.5;pointer-events:none}
+select{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit}
+.issues li{margin:6px 0;color:var(--amber)}.issues{padding-left:18px;margin:0}
+table{width:100%;border-collapse:collapse}th{text-align:left;color:var(--mut);font-weight:400;font-size:13px}
+td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td.bad{color:var(--bad)}
+.hex{font-family:var(--mono);font-size:12.5px;overflow-x:auto;line-height:1.7;white-space:pre}
+.hex .o{color:var(--mut)}.hex .m{color:var(--uv);text-shadow:0 0 10px #9d8cff99;font-weight:600}.hex .a{color:#b9c0dc}
+.tabs{display:flex;gap:6px;margin-bottom:12px}.tabs button{all:unset;cursor:pointer;padding:6px 14px;border-radius:8px;color:var(--mut)}.tabs button.act{background:var(--panel2);color:var(--tx)}
+.log li{list-style:none;padding:7px 0 7px 22px;position:relative}.log{padding:0;margin:8px 0 0}.log li:before{content:"";position:absolute;left:4px;top:15px;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.hidden{display:none}.err{color:var(--bad)}
+.scan{height:3px;background:linear-gradient(90deg,transparent,var(--uv),transparent);background-size:40% 100%;background-repeat:no-repeat;animation:sc 1s linear infinite;border-radius:3px;margin:8px 0}
+@keyframes sc{from{background-position:-40% 0}to{background-position:140% 0}}
+@media(max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div><div class="brand">Rep<span>lex</span></div></div>
+  <div class="tag">Forensic file repair. Baca signature, pahami strukturnya, lalu perbaiki.</div>
+  <label class="drop" id="drop" tabindex="0"><b>Taruh file rusak di sini</b><small>atau klik untuk memilih (maks 512 MB)</small>
+    <input id="file" type="file" hidden></label>
+  <nav>
+    <button class="act" data-v="work">File saya</button>
+    <button data-v="sigs">Kamus signature</button>
+  </nav>
+  <div class="hist">PNG, JPEG, GIF, BMP, PDF, ZIP/DOCX/XLSX/PPTX, GZIP, WAV, SQLite, MP4/MKV/MP3 dan lainnya. File dihapus otomatis setelah 1 jam.</div>
+</aside>
+<main>
+<section id="work">
+  <div id="empty"><h1>Mulai dari satu file.</h1>
+  <p class="lead">Replex membaca byte awal file, mencocokkannya ke kamus signature, membedah struktur internal, lalu menunjukkan bagian mana yang rusak sebelum diperbaiki.</p></div>
+  <div id="busy" class="hidden"><div class="scan"></div><span class="mono" id="busyTxt">memindai...</span></div>
+  <div id="res" class="hidden"></div>
+</section>
+<section id="sigs" class="hidden"><h1>Kamus signature</h1><p class="lead">Magic bytes yang dipakai untuk mengenali tipe file.</p>
+  <div class="card"><table id="sigTable"></table></div></section>
+</main>
+</div>
+<script>
+const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
+let cur=null;
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x==b));
+ $("#work").classList.toggle("hidden",b.dataset.v!="work");$("#sigs").classList.toggle("hidden",b.dataset.v!="sigs");if(b.dataset.v=="sigs")loadSigs()});
+const drop=$("#drop"),inp=$("#file");
+drop.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();inp.click()}};
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("on")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("on")}));
+drop.addEventListener("drop",e=>{if(e.dataTransfer.files[0])upload(e.dataTransfer.files[0])});
+inp.onchange=()=>inp.files[0]&&upload(inp.files[0]);
+function busy(t){$("#busy").classList.toggle("hidden",!t);if(t)$("#busyTxt").textContent=t}
+async function upload(f){
+ $("#empty").classList.add("hidden");$("#res").classList.add("hidden");busy("membaca signature dan struktur "+f.name+"...");
+ const fd=new FormData();fd.append("file",f);
+ try{const r=await fetch("/api/analyze",{method:"POST",body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);cur=j;render(j)}
+ catch(e){$("#res").innerHTML=`<div class="card err">Gagal membaca file: ${esc(e.message)}. Periksa ukuran file (maks 512 MB) lalu coba lagi.</div>`;$("#res").classList.remove("hidden")}
+ busy(null);inp.value="";
+}
+function hexHtml(rows,mlen){let h="";for(const r of rows){h+=`<span class="o">${r.off.toString(16).padStart(8,"0").toUpperCase()}  </span>`;
+ h+=r.hex.map((x,i)=>(r.off+i<mlen?`<span class="m">${x}</span>`:x)).join(" ").padEnd(0)+"  ".repeat(16-r.hex.length)+`  <span class="a">${esc(r.asc)}</span>\n`}return h}
+function render(a){
+ const d=a.detected,ok=a.health=="ok";
+ const types=["png","jpg","gif","bmp","pdf","zip","gz","wav","sqlite","mp4","mkv","mp3","flac","ogg","webp","avi"];
+ const sig=a.header_hex.split(" ");
+ $("#res").innerHTML=`
+ <h1>${esc(a.name)}</h1>
+ <div class="row"><span class="pill ${ok?"ok":"bad"}">${ok?"struktur sehat":"rusak / anomali"}</span>
+  <span class="pill n">${d?esc(d.name):"tipe tidak dikenali"}</span><span class="pill n">${fmt(a.size)}</span></div>
+ <div class="sig">${sig.map((x,i)=>i<a.magic_len?x:`<i>${x}</i>`).join(" ")}</div>
+ <p class="mono" style="color:var(--mut);margin:0 0 20px">16 byte pertama. Yang menyala adalah magic bytes ${d?esc(d.name):""}.</p>
+ ${a.issues.length?`<div class="card"><b>Yang bermasalah</b><ul class="issues">${a.issues.map(i=>`<li>${esc(i)}</li>`).join("")}</ul></div>`:""}
+ <div class="card"><div class="row">
+   <button class="btn" id="bRepair">Repair file</button>
+   <button class="btn ghost" id="bCarve">Carve file tertanam</button>
+   <select id="force" title="Paksa tipe file jika tidak terdeteksi"><option value="">Tipe: otomatis</option>${types.map(t=>`<option>${t}</option>`).join("")}</select>
+ </div><div id="out"></div></div>
+ <div class="card"><div class="tabs"><button class="act" data-t="t1">Struktur</button><button data-t="t2">Hexdump</button><button data-t="t3">Info</button></div>
+  <div id="t1">${a.structure.length?`<table><tr><th>Offset</th><th>Field</th><th>Nilai</th></tr>${a.structure.map(r=>`<tr><td class="mono">0x${r.off.toString(16)}</td><td>${esc(r.field)}</td><td class="${r.bad?"bad":""}">${esc(r.value)}</td></tr>`).join("")}</table>`:`<span style="color:var(--mut)">Tidak ada parser struktur untuk tipe ini.</span>`}
+   ${a.embedded.length?`<p style="margin:16px 0 6px"><b>Signature lain di dalam file</b></p><table>${a.embedded.map(e=>`<tr><td class="mono">0x${e.off.toString(16)}</td><td>${esc(e.name)}</td></tr>`).join("")}</table>`:""}</div>
+  <div id="t2" class="hidden hex">${hexHtml(a.hexdump,a.magic_len)}</div>
+  <div id="t3" class="hidden"><dl class="kv"><dt>Entropi</dt><dd>${a.entropy} / 8 (${esc(a.entropy_hint)})</dd><dt>SHA-256</dt><dd class="mono">${a.sha256}</dd><dt>MD5</dt><dd class="mono">${a.md5}</dd>
+   <dt>Aturan format</dt><dd>${d?esc(d.desc):"-"}</dd><dt>Mime</dt><dd>${d?esc(d.mime):"-"}</dd></dl></div></div>`;
+ $("#res").classList.remove("hidden");
+ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("act",x==b));["t1","t2","t3"].forEach(t=>$("#"+t).classList.toggle("hidden",t!=b.dataset.t))});
+ $("#bRepair").onclick=repair;$("#bCarve").onclick=carve;
+}
+async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
+async function repair(){
+ const b=$("#bRepair");b.disabled=true;$("#out").innerHTML='<div class="scan"></div>';
+ const r=await post("/api/repair",{id:cur.id,force:$("#force").value});b.disabled=false;
+ if(!r.ok){$("#out").innerHTML=`<p class="err"><b>Gagal:</b> ${esc(r.error)}</p>${(r.notes||[]).map(n=>`<div>${esc(n)}</div>`).join("")}<p style="color:var(--mut)">Coba pilih tipe file manual di dropdown, atau gunakan Carve untuk mengekstrak file yang tertanam.</p>`;return}
+ const left=(r.after&&r.after.issues||[]);
+ $("#out").innerHTML=`<p><span class="pill ${r.fixed?"ok":"bad"}">${r.fixed?"pulih, struktur valid":"parsial, cek hasilnya manual"}</span></p>
+  <ul class="log">${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
+  ${left.length?`<p style="color:var(--amber)">Masih tersisa: ${left.map(esc).join("; ")}</p>`:""}
+  <p><a class="btn" href="${r.download}">Unduh ${esc(r.output_name)}</a></p>`;
+}
+async function carve(){
+ $("#out").innerHTML='<div class="scan"></div>';const r=await post("/api/carve",{id:cur.id});
+ if(!r.items||!r.items.length){$("#out").innerHTML='<p style="color:var(--mut)">Tidak ada file tertanam yang ditemukan di dalam byte file ini.</p>';return}
+ $("#out").innerHTML=`<table><tr><th>File</th><th>Offset</th><th>Ukuran</th><th></th></tr>${r.items.map(i=>`<tr><td>${esc(i.file)}<br><small style="color:var(--mut)">${esc(i.type)}</small></td><td class="mono">0x${i.offset.toString(16)}</td><td>${fmt(i.size)}</td><td><a href="${i.download}" style="color:var(--uv)">unduh</a></td></tr>`).join("")}</table>
+  <p><a class="btn ghost" href="${r.zip}">Unduh semua (.zip)</a></p>`;
+}
+let sigsLoaded=false;
+async function loadSigs(){if(sigsLoaded)return;sigsLoaded=true;const s=await (await fetch("/api/signatures")).json();
+ $("#sigTable").innerHTML=`<tr><th>Tipe</th><th>Ekstensi</th><th>Offset</th><th>Magic bytes</th><th>Struktur</th></tr>`+s.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.exts.slice(0,3).join(", "))}</td><td class="mono">${x.magic_offset}</td><td class="mono" style="color:var(--uv)">${x.magic_hex}</td><td style="color:var(--mut)">${esc(x.desc)}</td></tr>`).join("")}
+</script>
+</body>
+</html>
