@@ -4,14 +4,14 @@ services:
     build: .
     image: replex:latest
     container_name: replex-web
-    ports: ["8080:8080"]
+    ports: ["8989:8989"]
     environment:
       REPLEX_MAX_MB: "512"
     volumes:
       - replex_jobs:/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8080/healthz')"]
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8989/healthz')"]
       interval: 30s
       timeout: 5s
       retries: 3

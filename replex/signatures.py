@@ -1,4 +1,5 @@
 """Database signature (magic bytes) + helper deteksi."""
+import struct
 
 def S(key, name, exts, magic, mime, cat, desc):
     return dict(key=key, name=name, exts=exts, magic=magic, mime=mime, cat=cat, desc=desc)
@@ -66,6 +67,36 @@ def detect(data):
     """Return entry signature yang cocok di offset 0 (yang paling spesifik)."""
     hits = [s for s in SIGS if match_at(data, s)]
     return max(hits, key=_sig_len) if hits else None
+
+def detect_loose(data):
+    """Deteksi tipe dari pola struktur internal saat magic byte di offset 0 rusak."""
+    head = data[:65536]
+    # PNG: signature sebagian benar, atau ada chunk IHDR/IDAT yang masih terbaca
+    if data[:1] == b"\x89" and any(m in head[:4096] for m in (b"IHDR", b"IDAT", b"IEND")):
+        return by_key("png")
+    if len(data) > 33:
+        try:
+            ln = struct.unpack(">I", data[8:12])[0]
+            if ln == 13:
+                w, h, depth, ctype, comp, filt, inter = struct.unpack(">IIBBBBB", data[16:29])
+                if (0 < w <= 1_000_000 and 0 < h <= 1_000_000 and depth in (1, 2, 4, 8, 16)
+                        and ctype in (0, 2, 3, 4, 6) and comp == 0 and filt == 0 and inter in (0, 1)):
+                    return by_key("png")
+        except struct.error:
+            pass
+    patterns = [
+        (b"IHDR", "png"), (b"IDAT", "png"), (b"IEND", "png"),
+        (b"\xff\xd8", "jpg"), (b"\xff\xe0", "jpg"), (b"\xff\xdb", "jpg"), (b"\xff\xc0", "jpg"),
+        (b"GIF8", "gif"), (b"%PDF-", "pdf"), (b"PK\x03\x04", "zip"),
+        (b"RIFF", "wav"), (b"SQLite format 3", "sqlite"), (b"OggS", "ogg"),
+        (b"fLaC", "flac"), (b"ftyp", "mp4"), (b"moov", "mp4"), (b"mdat", "mp4"),
+        (b"\x1a\x45\xdf\xa3", "mkv"),
+    ]
+    for pat, key in patterns:
+        if pat in head[:4096]:
+            return by_key(key)
+    hits = scan(data[:4096], min_len=2, skip_zero=True)
+    return hits[0][1] if hits else None
 
 def by_key(key):
     return next((s for s in SIGS if s["key"] == key), None)

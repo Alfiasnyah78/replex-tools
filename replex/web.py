@@ -4,7 +4,7 @@ from flask import Flask, jsonify, render_template, request, send_file
 from werkzeug.utils import secure_filename
 from . import signatures as sg
 from .repair import repair_file
-from .structure import analyze, carve
+from .structure import analyze, carve, hexdump
 
 DATA = os.environ.get("REPLEX_DATA", "/tmp/replex_jobs")
 os.makedirs(DATA, exist_ok=True)
@@ -51,6 +51,56 @@ def api_repair():
     for k in ("before", "after"):
         if r.get(k): r[k] = {x: r[k][x] for x in ("health", "issues", "size", "sha256", "header_hex", "hexdump", "structure")}
     return jsonify(r)
+
+@app.get("/api/hex/<jid>")
+def api_hex(jid):
+    d, src = _job(jid)
+    if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
+    data = open(src, "rb").read()
+    try:
+        off = max(0, int(request.args.get("offset", 0)))
+        length = max(16, min(16384, int(request.args.get("length", 512))))
+    except ValueError:
+        return jsonify(error="offset/length tidak valid"), 400
+    if off > len(data): off = max(0, len(data) - length)
+    return jsonify(id=jid, size=len(data), offset=off, length=length,
+                   rows=hexdump(data[off:off + length], length, base=off))
+
+@app.get("/api/source/<jid>")
+def api_source(jid):
+    d, src = _job(jid)
+    if not src: return "not found", 404
+    return send_file(src, as_attachment=True, download_name=os.path.basename(src))
+
+@app.post("/api/patch")
+def api_patch():
+    body = request.get_json(force=True) or {}
+    d, src = _job(body.get("id", ""))
+    if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
+    data = bytearray(open(src, "rb").read())
+    edits = body.get("edits") or []
+    if not isinstance(edits, list) or not edits:
+        return jsonify(error="Tidak ada byte yang diubah"), 400
+    applied, touched = 0, []
+    for e in edits:
+        try:
+            off = int(e.get("offset"))
+            raw = bytes.fromhex("".join(str(e.get("hex", "")).split()))
+        except (TypeError, ValueError):
+            return jsonify(error="Format edit hex tidak valid"), 400
+        if not raw or off < 0 or off + len(raw) > len(data):
+            return jsonify(error=f"Offset {off} di luar ukuran file"), 400
+        data[off:off + len(raw)] = raw
+        applied += len(raw); touched.append(off)
+    # simpan salinan asli sekali agar edit manual tetap bisa dibandingkan
+    bak = os.path.join(d, ".original")
+    os.makedirs(bak, exist_ok=True)
+    bpath = os.path.join(bak, os.path.basename(src))
+    if not os.path.exists(bpath): shutil.copy2(src, bpath)
+    open(src, "wb").write(data)
+    a = analyze(src); a["id"] = body.get("id")
+    a["patched"] = applied; a["patched_offsets"] = sorted(set(touched))[:64]
+    return jsonify(a)
 
 @app.post("/api/carve")
 def api_carve():

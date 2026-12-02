@@ -196,25 +196,31 @@ def analyze(path):
         data = f.read()
     ext = os.path.splitext(path)[1].lstrip(".").lower()
     det, exp = sg.detect(data), sg.by_ext(ext)
+    loose = None if det else sg.detect_loose(data)
     issues = []
-    key = det["key"] if det else (exp["key"] if exp else None)
+    key = det["key"] if det else (loose["key"] if loose else (exp["key"] if exp else None))
     if not det:
         issues.append("Signature di offset 0 tidak dikenali (header kemungkinan rusak / ada byte sampah di depan)")
+        if loose:
+            issues.append(f"Pola struktur {loose['name']} masih terdeteksi; header bisa direkonstruksi")
     if det and exp and det["key"] != exp["key"]:
         issues.append(f"Ekstensi .{ext} tidak cocok: isi file sebenarnya {det['name']}")
     rows, notes = explain(data, key) if key else ([], [])
     issues += notes
     embedded = [{"off": o, "key": s["key"], "name": s["name"]} for o, s in sg.scan(data, limit=64 * 1024 * 1024, min_len=3)[:30]]
-    if not det and embedded:
+    if not det and not loose and embedded:
         issues.append(f"Ditemukan signature {embedded[0]['name']} di offset {embedded[0]['off']} (bukan di awal)")
     sample = data[:2_000_000]
     ent = entropy(sample)
+    shown = det or loose
     return {
         "name": os.path.basename(path), "size": len(data), "ext": ext,
-        "detected": sg.public(det) if det else None, "expected": sg.public(exp) if exp else None,
+        "detected": sg.public(det) if det else None,
+        "probable": sg.public(loose) if loose else None,
+        "expected": sg.public(exp) if exp else None,
         "engine": key, "supported": key in SUPPORTED if key else False,
         "header_hex": " ".join(f"{b:02X}" for b in data[:16]),
-        "magic_len": sum(len(m) for _, m in det["magic"]) if det else 0,
+        "magic_len": sum(len(m) for _, m in shown["magic"]) if shown else 0,
         "hexdump": hexdump(data, 256), "entropy": ent,
         "entropy_hint": "terkompresi/terenkripsi" if ent > 7.5 else ("biner campuran" if ent > 5 else "teks / terstruktur"),
         "sha256": hashlib.sha256(data).hexdigest(), "md5": hashlib.md5(data).hexdigest(),

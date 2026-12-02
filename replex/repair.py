@@ -11,58 +11,305 @@ def _valid_chunk_type(t):
 
 # ------------------------------------------------------------------ PNG
 PNG_SIG = b"\x89PNG\r\n\x1a\n"
+PNG_TYPES = (b"IHDR", b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sRGB", b"iCCP",
+             b"sBIT", b"bKGD", b"hIST", b"pHYs", b"sPLT", b"tIME", b"iTXt", b"tEXt", b"zTXt", b"eXIf")
+PNG_CHANNELS = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
 
-def _bruteforce_ihdr(ihdr, want_crc):
-    w, h = struct.unpack(">II", ihdr[:8]); rest = ihdr[8:]
-    for nw in range(1, 20001):          # variasikan lebar
-        if zlib.crc32(b"IHDR" + struct.pack(">II", nw, h) + rest) == want_crc:
-            return nw, h
-    for nh in range(1, 20001):          # variasikan tinggi
-        if zlib.crc32(b"IHDR" + struct.pack(">II", w, nh) + rest) == want_crc:
-            return w, nh
+def _png_chunk(ctype, body):
+    return struct.pack(">I", len(body)) + ctype + body + struct.pack(">I", zlib.crc32(ctype + body))
+
+def _png_find_start(d):
+    """Cari offset awal payload PNG (chunk pertama) di file yang signature-nya rusak."""
+    n = len(d)
+    limit = min(n - 12, 65536)
+    for p in range(0, max(0, limit)):
+        if p + 12 <= n:
+            t = d[p + 4:p + 8]
+            if t in PNG_TYPES:
+                ln = struct.unpack(">I", d[p:p + 4])[0]
+                end = p + 8 + ln
+                if end + 4 <= n and zlib.crc32(t + d[p + 8:end]) == struct.unpack(">I", d[end:end + 4])[0]:
+                    return p
+        if p + 33 <= n and struct.unpack(">I", d[p:p + 4])[0] == 13 and _png_plausible_ihdr(d[p + 8:p + 21]):
+            return p
+    return -1
+
+def _png_next_chunk(d, start):
+    """Cari awal chunk valid berikutnya (CRC benar) mulai offset start."""
+    n = len(d)
+    q = start
+    while q + 12 <= n:
+        t = d[q + 4:q + 8]
+        if _valid_chunk_type(t):
+            ln = struct.unpack(">I", d[q:q + 4])[0]
+            end = q + 8 + ln
+            if end + 4 <= n and zlib.crc32(t + d[q + 8:end]) == struct.unpack(">I", d[end:end + 4])[0]:
+                return q
+        q += 1
+    return -1
+
+def _png_plausible_ihdr(body):
+    if len(body) != 13:
+        return False
+    w, h, depth, ctype, comp, filt, inter = struct.unpack(">IIBBBBB", body)
+    return (0 < w <= 1_000_000 and 0 < h <= 1_000_000 and depth in (1, 2, 4, 8, 16)
+            and ctype in PNG_CHANNELS and comp == 0 and filt == 0 and inter in (0, 1))
+
+def _png_repair_data(ctype, body, want_crc, max_len=48):
+    """Cari kerusakan 1-2 byte pada chunk kecil dengan bantuan CRC asli."""
+    if len(body) > max_len:
+        return None
+    b = bytearray(body)
+    for i in range(len(b)):
+        old = b[i]
+        for v in range(256):
+            if v == old:
+                continue
+            b[i] = v
+            if zlib.crc32(ctype + bytes(b)) == want_crc:
+                return bytes(b)
+        b[i] = old
+    if len(b) <= 12:
+        for i in range(len(b)):
+            for j in range(i + 1, len(b)):
+                oi, oj = b[i], b[j]
+                for vi in range(256):
+                    if vi == oi:
+                        continue
+                    b[i] = vi
+                    for vj in range(256):
+                        if vj == oj:
+                            continue
+                        b[j] = vj
+                        if zlib.crc32(ctype + bytes(b)) == want_crc:
+                            return bytes(b)
+                b[i], b[j] = oi, oj
     return None
 
-def repair_png(d, notes, ctx):
-    i = d.find(PNG_SIG)
-    if i > 0: d = d[i:]; notes.append(f"Membuang {i} byte sampah sebelum signature")
-    elif i < 0: d = PNG_SIG + d[8:]; notes.append("Signature PNG ditulis ulang (8 byte)")
-    out, pos, got_iend = bytearray(PNG_SIG), 8, False
-    known = (b"IDAT", b"IEND", b"PLTE", b"tRNS", b"gAMA", b"pHYs", b"tEXt", b"iTXt", b"zTXt", b"sRGB", b"cHRM", b"bKGD")
-    while pos + 8 <= len(d):
-        ln = struct.unpack(">I", d[pos:pos + 4])[0]; t = d[pos + 4:pos + 8]
-        if not _valid_chunk_type(t):
-            nxt = min([j for j in (d.find(k, pos + 1) for k in known) if j > 0], default=-1)
-            if nxt < 4: notes.append(f"Data setelah offset {pos} dibuang (chunk tidak bisa dibaca)"); break
-            notes.append(f"Resync chunk: loncat dari {pos} ke {nxt - 4}"); pos = nxt - 4; continue
+def _png_resolve_chunk(d, pos, first=False):
+    """Pulihkan satu chunk walau panjang, tipe, data, atau CRC-nya rusak."""
+    n = len(d)
+    if pos + 8 > n:
+        return None
+    ln0 = struct.unpack(">I", d[pos:pos + 4])[0]
+    t0 = d[pos + 4:pos + 8]
+
+    lengths = []
+    if pos + 12 + ln0 <= n:
+        lengths.append(ln0)
+    q = _png_next_chunk(d, pos + 9)
+    if q > pos + 12:
+        lengths.append(q - pos - 12)
+        # kandidat tambahan: chunk IDAT/IEND berikutnya walau CRC-nya ikut rusak
+        for marker in (b"IDAT", b"IEND"):
+            j = d.find(marker, pos + 9)
+            if j > pos + 12:
+                lengths.append(j - 4 - pos - 12)
+
+    type_order = []
+    if _valid_chunk_type(t0):
+        type_order.append(t0)
+    if first:
+        type_order.append(b"IHDR")
+    type_order += [t for t in PNG_TYPES if t not in type_order]
+
+    seen = set()
+    for ln in lengths:
+        if ln < 0 or ln in seen:
+            continue
+        seen.add(ln)
         end = pos + 8 + ln
-        nxt_ok = end + 4 == len(d) or (end + 12 <= len(d) and _valid_chunk_type(d[end + 8:end + 12]))
-        if end + 4 > len(d) or not nxt_ok:
-            j = min([x for x in (d.find(b"IDAT", pos + 9), d.find(b"IEND", pos + 9)) if x > 0], default=-1)
-            if j > 0 and t != b"IEND":
-                body = d[pos + 8:j - 8]; notes.append(f"Panjang chunk {t.decode()} salah -> dihitung ulang ({ln} -> {len(body)})")
-                ln, end = len(body), -1
-            else:
-                body = d[pos + 8:len(d)]
-                if t == b"IDAT" and body:
-                    notes.append(f"IDAT terpotong, {len(body)} byte data diselamatkan")
-                    out += struct.pack(">I", len(body)) + t + body + struct.pack(">I", zlib.crc32(t + body))
+        body = d[pos + 8:end]
+        crc = struct.unpack(">I", d[end:end + 4])[0]
+        for t in type_order:
+            if zlib.crc32(t + body) == crc:
+                return t, ln, body, crc, end + 4
+        if ln <= 48:
+            for t in type_order:
+                fixed = _png_repair_data(t, body, crc)
+                if fixed is not None:
+                    return t, ln, fixed, crc, end + 4
+        # Fallback: header masih masuk akal walau CRC chunk ikut rusak.
+        # IDAT besar nanti tetap divalidasi lewat decompress; CRC ditulis ulang.
+        if first and _png_plausible_ihdr(body):
+            return b"IHDR", ln, body, crc, end + 4
+        if _valid_chunk_type(t0) and t0 in PNG_TYPES:
+            return t0, ln, body, crc, end + 4
+    return None
+
+def _png_expected_raw(ihdr):
+    if len(ihdr) != 13:
+        return None
+    w, h, depth, ctype, _c, _f, inter = struct.unpack(">IIBBBBB", ihdr)
+    ch = PNG_CHANNELS.get(ctype)
+    if not ch or inter != 0:
+        return None
+    stride = (w * ch * depth + 7) // 8 + 1
+    return h * stride
+
+def _png_partial_inflate(stream):
+    """Dekompresi sebanyak mungkin walau stream deflate rusak/terpotong."""
+    if len(stream) <= 2:
+        return b""
+    o, out = zlib.decompressobj(-15), bytearray()
+    try:
+        for i in range(2, len(stream), 256):
+            out += o.decompress(stream[i:i + 256])
+            if o.eof:
                 break
-            out += struct.pack(">I", ln) + t + body + struct.pack(">I", zlib.crc32(t + body)); pos = j - 4; continue
-        body, crc = d[pos + 8:end], struct.unpack(">I", d[end:end + 4])[0]
-        calc = zlib.crc32(t + body)
-        if crc != calc:
-            if t == b"IHDR" and ln == 13:
-                r = _bruteforce_ihdr(body, crc)
-                if r:
-                    body = struct.pack(">II", *r) + body[8:]; notes.append(f"IHDR: dimensi dipulihkan via brute-force CRC -> {r[0]}x{r[1]}")
-                    calc = crc
-            if calc != crc: notes.append(f"CRC chunk {t.decode()} @ {pos} diperbaiki")
-            calc = zlib.crc32(t + body)
-        out += struct.pack(">I", len(body)) + t + body + struct.pack(">I", calc)
+    except zlib.error:
+        pass
+    return bytes(out)
+
+def _png_fix_stream(stream, ihdr, notes):
+    """Pastikan stream IDAT bisa didekompresi; perbaiki wrapper/zlib bila perlu."""
+    raw, wrapped = None, True
+    try:
+        raw = zlib.decompress(stream)
+    except Exception:
+        wrapped = False
+        if len(stream) > 2:
+            o = zlib.decompressobj(-15)
+            try:
+                raw = o.decompress(stream[2:])
+                if not o.eof:
+                    raw = None
+            except Exception:
+                raw = None
+    expected = _png_expected_raw(ihdr)
+    if raw is None:
+        # Jalan terakhir: selamatkan baris-baris piksel yang masih bisa di-inflate.
+        partial = _png_partial_inflate(stream)
+        if not partial:
+            raise RepairError("Stream IDAT tidak bisa didekompresi; data piksel tidak bisa diselamatkan")
+        raw = partial
+        notes.append(f"Stream IDAT rusak: {len(partial)} byte piksel berhasil diselamatkan")
+    if expected and len(raw) > expected:
+        notes.append(f"Data piksel punya {len(raw) - expected} byte sisa -> dipotong sesuai IHDR")
+        raw = raw[:expected]
+    if expected and len(raw) < expected:
+        # Pertahankan batas baris agar filter byte tetap sejajar.
+        h = struct.unpack(">I", ihdr[4:8])[0] or 1
+        stride = expected // h
+        keep = (len(raw) // stride) * stride if stride else len(raw)
+        raw = raw[:keep] + b"\x00" * (expected - keep)
+        notes.append("Data piksel terpotong/rusak -> bagian yang hilang diisi hitam netral")
+    if not wrapped or (expected and len(raw) != expected):
+        notes.append("Wrapper zlib/adler32 IDAT diperbaiki ulang")
+        return zlib.compress(raw, 9), raw
+    return stream, raw
+
+def _png_infer_ihdr(raw, chunks):
+    """Tebak IHDR jika chunk IHDR hilang total, dari ukuran data hasil inflate."""
+    n = len(raw)
+    for ctype, bpp, depth in ((2, 3, 8), (6, 4, 8), (0, 1, 8), (4, 2, 8), (3, 1, 8)):
+        for w in range(1, 20001):
+            stride = (w * bpp * depth + 7) // 8 + 1
+            if n % stride == 0:
+                h = n // stride
+                if 1 <= h <= 20000:
+                    return struct.pack(">IIBBBBB", w, h, depth, ctype, 0, 0, 0)
+    return None
+
+def _png_structurally_ok(data):
+    if data[:8] != PNG_SIG:
+        return False
+    pos, seen_iend, seen_ihdr = 8, False, False
+    while pos + 12 <= len(data):
+        ln = struct.unpack(">I", data[pos:pos + 4])[0]
+        t = data[pos + 4:pos + 8]
+        end = pos + 8 + ln
+        if not _valid_chunk_type(t) or end + 4 > len(data):
+            return False
+        if zlib.crc32(t + data[pos + 8:end]) != struct.unpack(">I", data[end:end + 4])[0]:
+            return False
+        seen_ihdr |= t == b"IHDR"
+        if t == b"IEND":
+            seen_iend = True
+            break
         pos = end + 4
-        if t == b"IEND": got_iend = True; break
-    if not got_iend:
-        out += struct.pack(">I", 0) + b"IEND" + struct.pack(">I", zlib.crc32(b"IEND")); notes.append("Chunk IEND ditambahkan")
+    return seen_ihdr and seen_iend
+
+def repair_png(d, notes, ctx):
+    # --- cari awal payload PNG walau signature/8 byte pertamanya rusak
+    i = d.find(PNG_SIG)
+    if i > 0:
+        d = d[i:]; notes.append(f"Membuang {i} byte sampah sebelum signature")
+    elif i < 0:
+        p = _png_find_start(d)
+        keep = -1
+        if p >= 8:
+            sig = d[p - 8:p]
+            seen = sum(1 for a, b in zip(sig, PNG_SIG) if a == b)
+            keep = p - 8 if (sig[:1] == b"\x89" or sig[4:6] == b"\r\n" or seen >= 5) else p
+        elif p > 0:
+            keep = p
+        if keep > 0:
+            notes.append(f"Membuang {keep} byte sampah sebelum data PNG")
+            d = d[keep:]
+        notes.append("Signature PNG ditulis ulang (8 byte)")
+
+    # --- baca semua chunk, pulihkan header/data yang rusak
+    chunks, pos, first = [], 8, True
+    while pos + 8 <= len(d):
+        r = _png_resolve_chunk(d, pos, first=first)
+        if not r:
+            q = _png_next_chunk(d, pos + 1)
+            if q < 0:
+                notes.append(f"Data setelah offset {pos} tidak bisa dibaca -> dibuang")
+                break
+            notes.append(f"Resync chunk: loncat dari offset {pos} ke {q}")
+            pos = q
+            continue
+        t, ln, body, crc, nxt = r
+        ln0 = struct.unpack(">I", d[pos:pos + 4])[0]
+        t0 = d[pos + 4:pos + 8]
+        if t != t0:
+            notes.append(f"Tipe chunk @ {pos} rusak {t0!r} -> dipulihkan menjadi {t.decode(errors='replace')}")
+        if ln != ln0:
+            notes.append(f"Panjang chunk {t.decode(errors='replace')} @ {pos} salah ({ln0} -> {ln})")
+        if zlib.crc32(t + body) != crc:
+            notes.append(f"CRC chunk {t.decode(errors='replace')} @ {pos} diperbaiki")
+        chunks.append((t, body))
+        first = False
+        pos = nxt
+        if t == b"IEND":
+            break
+
+    # --- pastikan IHDR + IDAT ada dan stream-nya sehat
+    ihdr = next((b for t, b in chunks if t == b"IHDR" and _png_plausible_ihdr(b)), None)
+    idat_parts = [b for t, b in chunks if t == b"IDAT"]
+    stream = b"".join(idat_parts)
+    if not stream:
+        raise RepairError("Chunk IDAT tidak ditemukan; tidak ada data gambar yang bisa diselamatkan")
+    if ihdr is None:
+        # coba dekompresi dulu untuk menebak dimensi/pixel format
+        _s, raw = _png_fix_stream(stream, b"", notes)
+        ihdr = _png_infer_ihdr(raw, chunks)
+        if ihdr is None:
+            raise RepairError("IHDR hilang dan dimensi gambar tidak bisa ditebak")
+        notes.append(f"IHDR hilang -> direkonstruksi menjadi {struct.unpack('>II', ihdr[:8])[0]}x{struct.unpack('>II', ihdr[:8])[1]}")
+    stream, _raw = _png_fix_stream(stream, ihdr, notes)
+
+    # --- susun ulang file: IHDR, chunk tambahan, satu IDAT, IEND
+    out = bytearray(PNG_SIG)
+    out += _png_chunk(b"IHDR", ihdr)
+    put_idat = False
+    for t, body in chunks:
+        if t in (b"IHDR", b"IEND"):
+            continue
+        if t == b"IDAT":
+            if not put_idat:
+                out += _png_chunk(b"IDAT", stream); put_idat = True
+            continue
+        out += _png_chunk(t, body)
+    if not put_idat:
+        out += _png_chunk(b"IDAT", stream)
+    out += _png_chunk(b"IEND", b"")
+
+    if not _png_structurally_ok(bytes(out)):
+        raise RepairError("Hasil rebuild PNG masih tidak konsisten")
+    notes.append("PNG direbuild: signature, chunk, panjang, dan CRC divalidasi ulang")
     return _pillow_guard(bytes(out), "PNG", notes)
 
 # ------------------------------------------------------------------ JPEG / GIF / BMP
@@ -295,20 +542,34 @@ def repair_file(path, out_dir, force=None):
     base, ext = os.path.splitext(os.path.basename(path)); ext = ext.lstrip(".").lower()
     before = analyze(path)
     notes, ctx = [], {"ext": ext}
-    det = sg.detect(data); exp = sg.by_ext(ext)
-    target = sg.by_key(force) if force else (det or exp)
-    if not target:
-        return {"ok": False, "error": "Tipe file tidak bisa ditentukan. Pilih tipe manual (force) atau gunakan Carve.", "notes": notes, "before": before}
-    if det and not force and exp and det["key"] != exp["key"]:
-        notes.append(f"Ekstensi .{ext} tidak cocok -> memakai tipe terdeteksi {det['name']}"); ctx["ext"] = det["exts"][0]
-    elif not det:
+    det, exp, loose = sg.detect(data), sg.by_ext(ext), sg.detect_loose(data)
+    if force:
+        target = sg.by_key(force)
+        if not target:
+            return {"ok": False, "error": f"Tipe manual '{force}' tidak dikenal", "notes": notes, "before": before}
+        ctx["ext"] = target["exts"][0]
+    elif det:
+        target = det
+        if exp and exp["key"] != det["key"]:
+            notes.append(f"Ekstensi .{ext} tidak cocok -> memakai tipe terdeteksi {det['name']}")
+        ctx["ext"] = ext if ext in target["exts"] else target["exts"][0]
+    elif loose:
+        target = loose
+        if exp and exp["key"] != loose["key"]:
+            notes.append(f"Ekstensi .{ext} tidak cocok -> isi file terbaca sebagai {loose['name']}")
+        notes.append(f"Header {target['name']} rusak, tipe dikenali dari struktur internal; engine akan merekonstruksi header")
+        ctx["ext"] = ext if ext in target["exts"] else target["exts"][0]
+    elif exp:
+        target = exp
         hit = next(((o, s) for o, s in sg.scan(data, limit=min(len(data), 1 << 20), skip_zero=False, min_len=2)
                     if s["key"] == target["key"] and o > 0), None)
-        if hit: data = data[hit[0]:]; notes.append(f"Signature ditemukan di offset {hit[0]}, byte sampah di depan dibuang")
-        else: data = sg.restore_header(data, target); notes.append(f"Header {target['name']} dipulihkan (magic bytes ditulis ulang)")
-        ctx["ext"] = target["exts"][0] if not force else target["exts"][0]
-    elif det["key"] == target["key"]:
+        if hit:
+            data = data[hit[0]:]; notes.append(f"Signature ditemukan di offset {hit[0]}, byte sampah di depan dibuang")
+        else:
+            data = sg.restore_header(data, target); notes.append(f"Header {target['name']} dipulihkan (magic bytes ditulis ulang)")
         ctx["ext"] = ext if ext in target["exts"] else target["exts"][0]
+    else:
+        return {"ok": False, "error": "Tipe file tidak bisa ditentukan. Pilih tipe manual (force) atau gunakan Carve.", "notes": notes, "before": before}
     fn = ENGINES.get(target["key"])
     if not fn:
         out_name = f"{base}.fixed.{ctx['ext']}"

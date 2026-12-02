@@ -10,6 +10,6 @@ RUN mkdir -p /data /work && useradd -m replex && chown -R replex /data /work
 USER replex
 WORKDIR /work
 ENV PYTHONPATH=/app
-EXPOSE 8080
+EXPOSE 8989
 # default: web GUI. Mode CLI: docker compose run --rm replex-cli
-CMD ["gunicorn", "-b", "0.0.0.0:8080", "-w", "2", "--timeout", "900", "replex.web:app"]
+CMD ["gunicorn", "-b", "0.0.0.0:8989", "-w", "2", "--timeout", "900", "replex.web:app"]
