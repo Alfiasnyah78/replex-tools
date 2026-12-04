@@ -1,8 +1,9 @@
 """Web GUI Replex (Flask)."""
-import io, os, shutil, time, uuid, zipfile
-from flask import Flask, jsonify, render_template, request, send_file
+import io, os, re, shutil, time, uuid, zipfile
+from flask import Flask, Response, jsonify, render_template, request, send_file
 from werkzeug.utils import secure_filename
 from . import ai
+from . import report as rpt
 from . import signatures as sg
 from .repair import repair_file
 from .structure import analyze, carve, hexdump
@@ -57,7 +58,12 @@ def api_repair():
     body = request.get_json(force=True); d, src = _job(body.get("id", ""))
     if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
     r = repair_file(src, os.path.join(d, "out"), body.get("force") or None)
-    if r.get("output"): r["download"] = f"/api/download/{os.path.basename(d)}/{os.path.basename(r['output'])}"; r["output_name"] = os.path.basename(r["output"])
+    if r.get("output"):
+        name = os.path.basename(r["output"])
+        r["download"] = f"/api/download/{os.path.basename(d)}/{name}"
+        r["output_name"] = name
+        if os.path.splitext(name)[1].lower() in (".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".ico"):
+            r["preview"] = f"/api/preview/{os.path.basename(d)}/{name}"
     r.pop("output", None)
     for k in ("before", "after"):
         if r.get(k): r[k] = {x: r[k][x] for x in ("health", "issues", "size", "sha256", "header_hex", "hexdump", "structure")}
@@ -82,6 +88,93 @@ def api_source(jid):
     d, src = _job(jid)
     if not src: return "not found", 404
     return send_file(src, as_attachment=True, download_name=os.path.basename(src))
+
+@app.get("/api/hex/search/<jid>")
+def api_hex_search(jid):
+    d, src = _job(jid)
+    if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
+    data = open(src, "rb").read()
+    q = (request.args.get("q") or "").strip()
+    mode = (request.args.get("mode") or "hex").lower()
+    try:
+        limit = max(1, min(1000, int(request.args.get("max", 200))))
+    except ValueError:
+        limit = 200
+    if not q:
+        return jsonify(error="Pola pencarian kosong"), 400
+    try:
+        if mode == "ascii":
+            needle = q.encode("utf-8", "replace")
+        else:
+            cleaned = re.sub(r"[^0-9A-Fa-f]", "", q)
+            if not cleaned or len(cleaned) % 2:
+                return jsonify(error="Pola hex harus genap, contoh: 89 50 4E 47"), 400
+            needle = bytes.fromhex(cleaned)
+    except ValueError:
+        return jsonify(error="Pola hex tidak valid"), 400
+    matches, start = [], 0
+    while len(matches) < limit:
+        i = data.find(needle, start)
+        if i < 0: break
+        matches.append(i); start = i + 1
+    return jsonify(matches=matches, count=len(matches), size=len(data),
+                   length=len(needle), truncated=len(matches) >= limit)
+
+@app.get("/api/hexdiff/<jid>")
+def api_hexdiff(jid):
+    d, src = _job(jid)
+    if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
+    bak = os.path.join(d, ".original", os.path.basename(src))
+    if not os.path.exists(bak):
+        return jsonify(available=False, changed_bytes=0, range_count=0, ranges=[], length_current=os.path.getsize(src))
+    a, b = open(bak, "rb").read(), open(src, "rb").read()
+    return jsonify(available=True, **rpt.byte_diff(a, b))
+
+@app.post("/api/restore")
+def api_restore():
+    body = request.get_json(force=True) or {}
+    d, src = _job(body.get("id", ""))
+    if not src: return jsonify(error="Job tidak ditemukan / kedaluwarsa"), 404
+    bak = os.path.join(d, ".original", os.path.basename(src))
+    if not os.path.exists(bak):
+        return jsonify(error="Belum ada salinan asli untuk file ini"), 400
+    shutil.copy2(bak, src)
+    a = analyze(src); a["id"] = body.get("id"); a["restored"] = True
+    return jsonify(a)
+
+@app.get("/api/report/<jid>")
+def api_report(jid):
+    d, _ = _job(jid)
+    if not d: return "not found", 404
+    out = os.path.join(d, "out")
+    if not os.path.isdir(out): return "not found", 404
+    files = [os.path.join(out, f) for f in os.listdir(out) if f.endswith(".report.json")]
+    if not files: return "not found", 404
+    p = max(files, key=os.path.getmtime)
+    return send_file(p, as_attachment=True, download_name=os.path.basename(p), mimetype="application/json")
+
+@app.get("/api/preview/<jid>/<path:name>")
+def api_preview(jid, name):
+    d, _ = _job(jid)
+    if not d: return "not found", 404
+    p = os.path.realpath(os.path.join(d, "out", name))
+    if not p.startswith(os.path.realpath(d)) or not os.path.isfile(p):
+        return "not found", 404
+    try:
+        from PIL import Image
+        im = Image.open(p)
+        try:
+            im.seek(0)
+        except EOFError:
+            pass
+        im.thumbnail((1600, 1600))
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA")
+        buf = io.BytesIO()
+        im.save(buf, "PNG")
+        return Response(buf.getvalue(), mimetype="image/png", headers={"Cache-Control": "no-store"})
+    except Exception:
+        return "preview tidak tersedia", 404
 
 @app.post("/api/patch")
 def api_patch():

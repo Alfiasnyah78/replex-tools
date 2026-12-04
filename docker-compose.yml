@@ -12,6 +12,8 @@ services:
       REPLEX_AI_API_KEY: ${REPLEX_AI_API_KEY:-}
       REPLEX_AI_BASE_URL: ${REPLEX_AI_BASE_URL:-https://api.openai.com/v1}
       REPLEX_AI_MODEL: ${REPLEX_AI_MODEL:-gpt-4o-mini}
+      REPLEX_AI_REFERER: ${REPLEX_AI_REFERER:-http://localhost:8989}
+      REPLEX_AI_TITLE: ${REPLEX_AI_TITLE:-Replex}
     volumes:
       - replex_jobs:/data
     restart: unless-stopped

@@ -124,6 +124,71 @@ def _bmp(d):
     if off < 14 + dib or off > len(d): notes.append("Pixel offset tidak valid")
     return rows, notes
 
+TIF_TYPE_SIZE = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
+
+def _tif(d):
+    rows, notes = [], []
+    if d[:4] not in (b"II*\x00", b"MM\x00*"):
+        notes.append("Signature TIFF rusak / tidak dikenal"); return rows, notes
+    en = "<" if d[:2] == b"II" else ">"
+    off = struct.unpack(en + "I", d[4:8])[0]
+    rows.append(_row(0, "header", ("little" if en == "<" else "big") + f"-endian, IFD0 @ {off}",
+                     not (8 <= off < len(d))))
+    visited, ifds = set(), 0
+    while off and off not in visited and ifds < 8:
+        visited.add(off); ifds += 1
+        if off + 2 > len(d):
+            notes.append("IFD menunjuk di luar file"); break
+        n = struct.unpack(en + "H", d[off:off + 2])[0]
+        if n > 4096:
+            notes.append(f"Jumlah entri IFD tidak wajar ({n})"); break
+        if off + 2 + 12 * n + 4 > len(d):
+            notes.append("IFD terpotong"); break
+        for k in range(min(n, 20)):
+            epos = off + 2 + 12 * k
+            tag, typ, cnt = struct.unpack(en + "HHI", d[epos:epos + 8])
+            total = TIF_TYPE_SIZE.get(typ, 1) * cnt
+            bad = False
+            if total > 4:
+                voff = struct.unpack(en + "I", d[epos + 8:epos + 12])[0]
+                bad = voff < 8 or voff + total > len(d)
+            rows.append(_row(epos, f"tag {tag}", f"type={typ} count={cnt}", bad))
+            if bad:
+                notes.append(f"Tag {tag} menunjuk data di luar file")
+        npos = off + 2 + 12 * n
+        nxt = struct.unpack(en + "I", d[npos:npos + 4])[0]
+        badn = bool(nxt and (nxt < 8 or nxt >= len(d)))
+        rows.append(_row(npos, "next IFD", nxt, badn))
+        if badn:
+            notes.append("Link IFD berikutnya tidak valid"); break
+        off = nxt
+    if ifds == 0:
+        notes.append("Tidak ada IFD yang terbaca")
+    return rows, notes
+
+def _ico(d):
+    rows, notes = [], []
+    if len(d) < 6:
+        return rows, ["File terlalu pendek"]
+    if d[:4] != b"\x00\x00\x01\x00":
+        notes.append("Header ICONDIR rusak")
+    typ, count = struct.unpack("<HH", d[2:6])
+    rows.append(_row(0, "ICONDIR", f"type={typ} count={count}", not (typ == 1 and 1 <= count <= 256)))
+    if typ != 1 or count > 256:
+        notes.append("Header ICONDIR tidak valid")
+        return rows, notes
+    for i in range(min(count, 32)):
+        base = 6 + 16 * i
+        if base + 16 > len(d):
+            notes.append("Direktori ikon terpotong"); break
+        w, h = d[base], d[base + 1]
+        size, off = struct.unpack("<II", d[base + 8:base + 16])
+        bad = off < 6 + 16 * count or off + size > len(d)
+        rows.append(_row(base, f"entry {i}", f"{w or 256}x{h or 256} size={size} off={off}", bad))
+        if bad:
+            notes.append(f"Entri ikon {i} menunjuk di luar file")
+    return rows, notes
+
 def _riff(d):
     rows, notes = [], []
     if len(d) < 12: return rows, ["File terlalu pendek"]
@@ -179,7 +244,7 @@ def _mp4(d):
     return rows, notes
 
 EXPLAIN = {"png": _png, "jpg": _jpg, "gif": _gif, "pdf": _pdf, "zip": _zip, "bmp": _bmp, "wav": _riff, "avi": _riff,
-           "webp": _riff, "sqlite": _sqlite, "gz": _gz, "mp4": _mp4}
+           "webp": _riff, "sqlite": _sqlite, "gz": _gz, "mp4": _mp4, "tif": _tif, "ico": _ico}
 
 def explain(data, key):
     fn = EXPLAIN.get(key)
@@ -196,7 +261,7 @@ def analyze(path):
         data = f.read()
     ext = os.path.splitext(path)[1].lstrip(".").lower()
     det, exp = sg.detect(data), sg.by_ext(ext)
-    loose = None if det else sg.detect_loose(data)
+    loose = None if det else sg.detect_loose(data, ext)
     issues = []
     key = det["key"] if det else (loose["key"] if loose else (exp["key"] if exp else None))
     if not det:
@@ -228,7 +293,7 @@ def analyze(path):
         "embedded": embedded,
     }
 
-SUPPORTED = {"png", "jpg", "gif", "bmp", "pdf", "zip", "gz", "wav", "avi", "webp", "sqlite", "mp4", "mkv", "mp3", "flac", "ogg", "tif"}
+SUPPORTED = {"png", "jpg", "gif", "bmp", "tif", "ico", "pdf", "zip", "gz", "wav", "avi", "webp", "sqlite", "mp4", "mkv", "mp3", "flac", "ogg"}
 
 # ---------------------------------------------------------------- carving
 def _end_png(d, s):

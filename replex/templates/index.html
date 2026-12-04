@@ -19,6 +19,27 @@ aside{border-right:1px solid var(--line);padding:28px 22px;display:flex;flex-dir
 .drop{border:1.5px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;transition:.2s;background:var(--panel)}
 .drop:hover,.drop.on{border-color:var(--uv);box-shadow:0 0 0 4px #9d8cff22,inset 0 0 40px #9d8cff14}
 .drop b{display:block;font-size:17px}.drop small{color:var(--mut)}
+.drop:focus-visible{outline:2px solid var(--uv);outline-offset:4px}
+.side-upload{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--tx);font-weight:700;transition:.2s}
+.side-upload:hover{border-color:var(--uv);box-shadow:0 0 18px #9d8cff22;color:#fff}
+.hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(20px,6vh,72px) 0 40px}
+.kicker{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--uv);font-weight:800;margin-bottom:14px;display:inline-flex;gap:8px;align-items:center}
+.kicker:before,.kicker:after{content:"";width:24px;height:1px;background:linear-gradient(90deg,transparent,var(--uv))}.kicker:after{background:linear-gradient(90deg,var(--uv),transparent)}
+.hero h1{font-size:clamp(30px,5vw,58px);line-height:1.04;margin:0 0 16px;max-width:900px}
+.hero h1 span{color:var(--uv);text-shadow:0 0 32px #9d8cff55}
+.hero .lead{max-width:64ch;margin:0 auto 32px}
+.hero-drop{width:100%;max-width:760px;padding:clamp(30px,5vw,52px) 24px!important;border-radius:24px;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:10px;background:radial-gradient(500px 260px at 50% 0%,#9d8cff1a,transparent 70%),var(--panel);transition:.25s}
+.hero-drop:before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#9d8cff12 50%,transparent 70%);background-size:220% 100%;animation:sheen 4.5s linear infinite;pointer-events:none}
+.hero-drop:hover,.hero-drop.on{transform:translateY(-2px);border-color:var(--uv);box-shadow:0 18px 60px -20px #9d8cff55,0 0 0 5px #9d8cff18,inset 0 0 60px #9d8cff12}
+.hero-drop b{font-size:clamp(19px,2.3vw,25px);letter-spacing:-.01em}
+.hero-drop small{font-size:13.5px}
+.drop-orb{width:78px;height:78px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(135deg,#9d8cff33,#6f5cf018);border:1px solid #9d8cff55;color:var(--uv);box-shadow:0 0 40px #9d8cff33;transition:.25s;margin-bottom:6px}
+.hero-drop:hover .drop-orb,.hero-drop.on .drop-orb{transform:translateY(-4px) scale(1.06);box-shadow:0 0 64px #9d8cff66}
+.drop-cta{margin-top:10px;padding:12px 24px;border-radius:99px;background:var(--uv);color:#120d33;font-weight:800;font-size:14px;box-shadow:0 0 26px #9d8cff44;transition:.2s}
+.hero-drop:hover .drop-cta{filter:brightness(1.1);box-shadow:0 0 40px #9d8cff66}
+.hero-hints{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:22px}
+.hero-hints span{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--mut);font-size:12.5px;background:var(--panel)}
+@keyframes sheen{from{background-position:200% 0}to{background-position:-200% 0}}
 nav{display:flex;flex-direction:column;gap:4px}
 nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--mut)}
 nav button:hover{background:var(--panel)}nav button.act{background:var(--panel2);color:var(--tx)}
@@ -56,6 +77,19 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
 .hb.edited{background:#ffb45422;color:var(--amber);border-color:#ffb45466}
 .hexedit .asc{color:var(--mut);font-family:var(--mono);font-size:12.5px;padding-left:12px;white-space:pre}
 .hexhint{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.reporthead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.repmetrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.metric{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.metric small{display:block;color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px}
+.metric b{font-family:var(--mono);font-size:13.5px;word-break:break-all;font-weight:600}
+.difftable{max-height:280px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:8px}
+.difftable table{margin:0}.difftable th{position:sticky;top:0;background:var(--panel);z-index:1}
+.previewwrap{margin:14px 0;display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+.previewimg{max-width:100%;max-height:360px;border-radius:12px;border:1px solid var(--line);background:#0b1020;box-shadow:0 18px 50px -28px #000}
+.previewcap{color:var(--mut);font-size:12.5px;margin-top:6px}
+.structrow{cursor:pointer;transition:background .12s}.structrow:hover td{background:#9d8cff14}
+.structrow td:first-child{color:var(--uv)}
+.hexedit .hb.hit{background:#6ee7a826;border-color:var(--ok);box-shadow:0 0 0 1px #6ee7a855}
 .searchbar{display:flex;gap:12px;align-items:center;margin:0 0 14px;flex-wrap:wrap}
 .searchbar input{flex:1;min-width:220px;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:inherit}
 .searchbar input:focus{outline:2px solid var(--uv);outline-offset:1px;border-color:transparent}
@@ -93,19 +127,28 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
 <aside>
   <div><div class="brand">Rep<span>lex</span></div></div>
   <div class="tag">Forensic file repair. Baca signature, pahami strukturnya, lalu perbaiki.</div>
-  <label class="drop" id="drop" tabindex="0"><b>Taruh file rusak di sini</b><small>atau klik untuk memilih (maks 512 MB)</small>
-    <input id="file" type="file" hidden></label>
   <nav>
     <button class="act" data-v="work">File saya</button>
     <button data-v="sigs">Kamus signature</button>
     <button data-v="chat">Tanya AI <span style="color:var(--uv)">✦</span></button>
   </nav>
+  <button class="side-upload" id="sideUpload"><span style="color:var(--uv);font-size:17px">＋</span> Upload / ganti file</button>
   <div class="hist">PNG, JPEG, GIF, BMP, PDF, ZIP/DOCX/XLSX/PPTX, GZIP, WAV, SQLite, MP4/MKV/MP3 dan lainnya. File dihapus otomatis setelah 1 jam.</div>
 </aside>
 <main>
 <section id="work">
-  <div id="empty"><h1>Mulai dari satu file.</h1>
-  <p class="lead">Replex membaca byte awal file, mencocokkannya ke kamus signature, membedah struktur internal, lalu menunjukkan bagian mana yang rusak sebelum diperbaiki.</p></div>
+  <div id="empty" class="hero">
+    <span class="kicker">Forensic file repair</span>
+    <h1>Taruh file rusak.<br><span>Biarkan Replex membedahnya.</span></h1>
+    <p class="lead">Replex membaca signature, menelusuri struktur internal, menunjukkan bagian yang rusak, lalu memperbaikinya — otomatis atau manual lewat hex editor.</p>
+    <label class="drop hero-drop" id="drop" for="file" tabindex="0">
+      <div class="drop-orb"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+      <b>Tarik & lepas file di sini</b>
+      <small>atau klik untuk memilih · maks 512 MB</small>
+      <span class="drop-cta">Pilih file rusak</span>
+    </label>
+    <div class="hero-hints"><span>PNG · JPEG · GIF</span><span>PDF · ZIP · DOCX</span><span>SQLite · WAV</span><span>MP4 · MKV · MP3</span></div>
+  </div>
   <div id="busy" class="hidden"><div class="scan"></div><span class="mono" id="busyTxt">memindai...</span></div>
   <div id="res" class="hidden"></div>
 </section>
@@ -126,6 +169,7 @@ td,th{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}td
 </section>
 </main>
 </div>
+<input id="file" type="file" hidden>
 <script>
 const $=s=>document.querySelector(s), esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const fmt=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1)+" KB":(n/1048576).toFixed(1)+" MB";
@@ -139,8 +183,11 @@ drop.onkeydown=e=>{if(e.key=="Enter"||e.key==" "){e.preventDefault();inp.click()
 ["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("on")}));
 drop.addEventListener("drop",e=>{if(e.dataTransfer.files[0])upload(e.dataTransfer.files[0])});
 inp.onchange=()=>inp.files[0]&&upload(inp.files[0]);
+$("#sideUpload").onclick=()=>inp.click();
 function busy(t){$("#busy").classList.toggle("hidden",!t);if(t)$("#busyTxt").textContent=t}
 async function upload(f){
+ document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("act",x.dataset.v=="work"));
+ ["work","sigs","chat"].forEach(v=>$("#"+v).classList.toggle("hidden",v!="work"));
  $("#empty").classList.add("hidden");$("#res").classList.add("hidden");busy("membaca signature dan struktur "+f.name+"...");
  const fd=new FormData();fd.append("file",f);
  try{const r=await fetch("/api/analyze",{method:"POST",body:fd});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);cur=j;render(j)}
@@ -167,26 +214,52 @@ function render(a){
    <select id="force" title="Paksa tipe file jika tidak terdeteksi"><option value="">Tipe: otomatis</option>${types.map(t=>`<option>${t}</option>`).join("")}</select>
  </div><div id="out"></div><div id="hexBox" class="hidden"></div></div>
  <div class="card"><div class="tabs"><button class="act" data-t="t1">Struktur</button><button data-t="t2">Hexdump</button><button data-t="t3">Info</button></div>
-  <div id="t1">${a.structure.length?`<table><tr><th>Offset</th><th>Field</th><th>Nilai</th></tr>${a.structure.map(r=>`<tr><td class="mono">0x${r.off.toString(16)}</td><td>${esc(r.field)}</td><td class="${r.bad?"bad":""}">${esc(r.value)}</td></tr>`).join("")}</table>`:`<span style="color:var(--mut)">Tidak ada parser struktur untuk tipe ini.</span>`}
-   ${a.embedded.length?`<p style="margin:16px 0 6px"><b>Signature lain di dalam file</b></p><table>${a.embedded.map(e=>`<tr><td class="mono">0x${e.off.toString(16)}</td><td>${esc(e.name)}</td></tr>`).join("")}</table>`:""}</div>
+  <div id="t1">${a.structure.length?`<p class="hexhint">Klik baris struktur untuk lompat ke offset tersebut di hex editor.</p><table><tr><th>Offset</th><th>Field</th><th>Nilai</th></tr>${a.structure.map(r=>`<tr class="structrow" data-off="${r.off}"><td class="mono">0x${r.off.toString(16)}</td><td>${esc(r.field)}</td><td class="${r.bad?"bad":""}">${esc(r.value)}</td></tr>`).join("")}</table>`:`<span style="color:var(--mut)">Tidak ada parser struktur untuk tipe ini.</span>`}
+   ${a.embedded.length?`<p style="margin:16px 0 6px"><b>Signature lain di dalam file</b></p><table>${a.embedded.map(e=>`<tr class="structrow" data-off="${e.off}"><td class="mono">0x${e.off.toString(16)}</td><td>${esc(e.name)}</td><td class="mono" style="color:var(--mut)">klik untuk hex</td></tr>`).join("")}</table>`:""}</div>
   <div id="t2" class="hidden hex">${hexHtml(a.hexdump,a.magic_len)}</div>
   <div id="t3" class="hidden"><dl class="kv"><dt>Entropi</dt><dd>${a.entropy} / 8 (${esc(a.entropy_hint)})</dd><dt>SHA-256</dt><dd class="mono">${a.sha256}</dd><dt>MD5</dt><dd class="mono">${a.md5}</dd>
    <dt>Aturan format</dt><dd>${d?esc(d.desc):"-"}</dd><dt>Mime</dt><dd>${d?esc(d.mime):"-"}</dd></dl></div></div>`;
  $("#res").classList.remove("hidden");
  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("act",x==b));["t1","t2","t3"].forEach(t=>$("#"+t).classList.toggle("hidden",t!=b.dataset.t))});
- $("#bRepair").onclick=repair;$("#bCarve").onclick=carve;$("#bHex").onclick=toggleHex;
+ $("#bRepair").onclick=repair;$("#bCarve").onclick=carve;$("#bHex").onclick=()=>toggleHex();
+ document.querySelectorAll("#res .structrow").forEach(tr=>tr.onclick=()=>toggleHex(+tr.dataset.off));
  updateChatCtx();
 }
 async function post(url,body){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return r.json()}
 async function repair(){
  const b=$("#bRepair");b.disabled=true;$("#out").innerHTML='<div class="scan"></div>';
  const r=await post("/api/repair",{id:cur.id,force:$("#force").value});b.disabled=false;
- if(!r.ok){$("#out").innerHTML=`<p class="err"><b>Gagal:</b> ${esc(r.error)}</p>${(r.notes||[]).map(n=>`<div>${esc(n)}</div>`).join("")}<p style="color:var(--mut)">Coba pilih tipe file manual di dropdown, perbaiki byte tertentu lewat hex editor, atau gunakan Carve untuk mengekstrak file yang tertanam.</p><p><button class="btn ghost" id="bHexFail">Buka hex editor</button></p>`;$("#bHexFail").onclick=toggleHex;return}
+ if(!r.ok){$("#out").innerHTML=`<p class="err"><b>Gagal:</b> ${esc(r.error)}</p>${(r.notes||[]).map(n=>`<div>${esc(n)}</div>`).join("")}<p style="color:var(--mut)">Coba pilih tipe file manual di dropdown, perbaiki byte tertentu lewat hex editor, atau gunakan Carve untuk mengekstrak file yang tertanam.</p><p><button class="btn ghost" id="bHexFail">Buka hex editor</button></p>`;$("#bHexFail").onclick=()=>toggleHex();return}
  const left=(r.after&&r.after.issues||[]);
- $("#out").innerHTML=`<p><span class="pill ${r.fixed?"ok":"bad"}">${r.fixed?"pulih, struktur valid":"parsial, cek hasilnya manual"}</span></p>
+ const rep=r.report||{};
+ const conf=rep.confidence||"tidak diketahui";
+ const confClass=conf=="tinggi"?"ok":conf=="sedang"?"n":"bad";
+ const diff=rep.diff||{};
+ const ranges=(diff.ranges||[]).slice(0,80);
+ const diffHtml=ranges.length?`
+  <p class="hexhint" style="margin:16px 0 0">${diff.changed_bytes} byte berubah dalam ${diff.range_count} rentang${diff.ranges_truncated?" (ditampilkan sebagian)":""}. Klik baris untuk lompat ke hex editor.</p>
+  <div class="difftable"><table><tr><th>Offset</th><th>Sebelum</th><th>Sesudah</th></tr>
+   ${ranges.map(x=>`<tr class="structrow" data-off="${x.offset}"><td class="mono">0x${x.offset.toString(16).toUpperCase()}</td><td class="mono bad">${esc(x.before_hex)}${x.truncated?" …":""}</td><td class="mono" style="color:var(--ok)">${esc(x.after_hex)}${x.truncated?" …":""}</td></tr>`).join("")}
+  </table></div>`:"";
+ $("#out").innerHTML=`
+  <div class="reporthead">
+   <p style="margin:0"><span class="pill ${r.fixed?"ok":"bad"}">${r.fixed?"pulih, struktur valid":"parsial, cek hasilnya manual"}</span>
+    <span class="pill ${confClass}">keyakinan: ${esc(conf)}</span>
+    ${rep.engine?`<span class="pill n">engine ${esc(rep.engine)}</span>`:""}</p>
+   <a class="btn ghost" href="/api/report/${cur.id}">Unduh report (.json)</a>
+  </div>
+  <div class="repmetrics">
+   <div class="metric"><small>Ukuran</small><b>${fmt(rep.size?rep.size.before:0)} → ${rep.size&&rep.size.after!=null?fmt(rep.size.after):"-"}</b></div>
+   <div class="metric"><small>Byte berubah</small><b>${diff.changed_bytes!=null?diff.changed_bytes.toLocaleString(): "-"}</b></div>
+   <div class="metric"><small>Masalah selesai</small><b>${rep.resolved_count!=null?rep.resolved_count+" / "+(rep.issues_before||[]).length:"-"}</b></div>
+   <div class="metric"><small>SHA-256 hasil</small><b>${esc((rep.hash&&rep.hash.after||"").slice(0,20))}${rep.hash&&rep.hash.after?"…":""}</b></div>
+  </div>
+  ${r.preview?`<div class="previewwrap"><div><img class="previewimg" src="${r.preview}" alt="Pratinjau hasil repair"><div class="previewcap">Pratinjau hasil repair — ${esc(r.output_name)}</div></div></div>`:""}
   <ul class="log">${r.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul>
   ${left.length?`<p style="color:var(--amber)">Masih tersisa: ${left.map(esc).join("; ")}</p>`:""}
+  ${diffHtml}
   <p><a class="btn" href="${r.download}">Unduh ${esc(r.output_name)}</a></p>`;
+ document.querySelectorAll("#out .structrow").forEach(tr=>tr.onclick=()=>toggleHex(+tr.dataset.off));
 }
 async function carve(){
  $("#out").innerHTML='<div class="scan"></div>';const r=await post("/api/carve",{id:cur.id});
@@ -194,19 +267,21 @@ async function carve(){
  $("#out").innerHTML=`<table><tr><th>File</th><th>Offset</th><th>Ukuran</th><th></th></tr>${r.items.map(i=>`<tr><td>${esc(i.file)}<br><small style="color:var(--mut)">${esc(i.type)}</small></td><td class="mono">0x${i.offset.toString(16)}</td><td>${fmt(i.size)}</td><td><a href="${i.download}" style="color:var(--uv)">unduh</a></td></tr>`).join("")}</table>
   <p><a class="btn ghost" href="${r.zip}">Unduh semua (.zip)</a></p>`;
 }
-let hexState={offset:0,length:256,size:0,rows:[],edits:new Map()};
-async function toggleHex(){
- const box=$("#hexBox");
- if(!box.classList.contains("hidden")){box.classList.add("hidden");return}
+let hexState={offset:0,length:256,size:0,rows:[],edits:new Map(),hits:new Set(),hitsList:[],hitIndex:-1,hitLen:1,undo:[],redo:[]};
+async function toggleHex(off){
+ const box=$("#hexBox");if(!box)return;
+ if(!box.classList.contains("hidden")&&off==null){box.classList.add("hidden");return}
  box.classList.remove("hidden");
- await loadHex(hexState.offset||0);
+ await loadHex(off!=null?off:(hexState.offset||0),[]);
+ if(off!=null)box.scrollIntoView({behavior:"smooth",block:"nearest"});
 }
-async function loadHex(off){
+async function loadHex(off,hits){
  const box=$("#hexBox");box.innerHTML='<div class="scan"></div>';
  try{
   const r=await (await fetch(`/api/hex/${cur.id}?offset=${Math.max(0,off)}&length=${hexState.length}`)).json();
   if(r.error)throw new Error(r.error);
-  hexState={offset:r.offset,length:r.length,size:r.size,rows:r.rows,edits:new Map()};
+  hexState={offset:r.offset,length:r.length,size:r.size,rows:r.rows,edits:new Map(),
+   hits:new Set(hits||[]),hitsList:hexState.hitsList||[],hitIndex:hexState.hitIndex??-1,hitLen:hexState.hitLen||1,undo:[],redo:[]};
   renderHex();
  }catch(e){box.innerHTML=`<p class="err">${esc(e.message)}</p>`}
 }
@@ -217,7 +292,9 @@ function renderHex(){
   let cells="";
   for(let i=0;i<16;i++){
    const b=r.hex[i],off=r.off+i;
-   cells+=b===undefined?'<td></td>':`<td><input class="hb" data-off="${off}" data-orig="${b}" value="${b}" maxlength="2" spellcheck="false" autocomplete="off"></td>`;
+   if(b===undefined){cells+='<td></td>';continue}
+   const hit=hexState.hits.has(off);
+   cells+=`<td><input class="hb${hit?" hit":""}" data-off="${off}" data-orig="${b}" value="${b}" maxlength="2" spellcheck="false" autocomplete="off"></td>`;
   }
   return `<tr><td class="off">${r.off.toString(16).padStart(8,"0").toUpperCase()}</td>${cells}<td class="asc" data-ascoff="${r.off}">${esc(r.asc)}</td></tr>`;
  }).join("");
@@ -227,39 +304,123 @@ function renderHex(){
    <input id="hexJump" placeholder="offset hex/desimal" value="0x${hexState.offset.toString(16).toUpperCase()}">
    <button class="btn ghost" id="hexGo">Lompat</button>
    <span class="mono" style="color:var(--mut)">0x${hexState.offset.toString(16).toUpperCase()} – 0x${end.toString(16).toUpperCase()} / ${fmt(hexState.size)}</span>
+  </div>
+  <div class="hexbar">
+   <input id="hexSearch" placeholder="cari hex / teks" style="width:210px">
+   <select id="hexMode"><option value="hex">Hex</option><option value="ascii">Teks</option></select>
+   <button class="btn ghost" id="hexFind">Cari</button>
+   <button class="btn ghost" id="hexPrevHit">‹ hasil</button>
+   <button class="btn ghost" id="hexNextHit">hasil ›</button>
+   <span class="mono" id="hexHitInfo" style="color:var(--mut)"></span>
+  </div>
+  <div class="hexbar">
+   <button class="btn ghost" id="hexUndo" title="Batalkan edit byte yang belum disimpan">Undo</button>
+   <button class="btn ghost" id="hexRedo" title="Ulangi edit byte yang dibatalkan">Redo</button>
+   <button class="btn ghost" id="hexDiff">Diff vs asli</button>
+   <button class="btn ghost" id="hexRestore">Pulihkan asli</button>
    <button class="btn" id="hexApply">Terapkan patch</button>
    <a class="btn ghost" href="/api/source/${cur.id}">Unduh file saat ini</a>
    <button class="btn ghost" id="hexClose">Tutup</button>
   </div>
-  <p class="hexhint">Klik byte lalu ubah 2 digit hex. Byte yang berubah disorot kuning, lalu tekan <b>Terapkan patch</b>. Setelah itu jalankan repair otomatis lagi.</p>
+  <div id="hexDiffBox"></div>
+  <p class="hexhint">Klik byte lalu ubah 2 digit hex. Byte berubah disorot kuning; <b>Undo/Redo</b> untuk edit yang belum disimpan. Tekan <b>Terapkan patch</b>, lalu jalankan repair otomatis lagi.</p>
   <div class="hexedit"><table><tr><th>Offset</th><th colspan="16">Byte (hex)</th><th>ASCII</th></tr>${rows}</table></div>`;
- $("#hexPrev").onclick=()=>loadHex(Math.max(0,hexState.offset-hexState.length));
- $("#hexNext").onclick=()=>loadHex(hexState.offset+hexState.length);
+ $("#hexPrev").onclick=()=>loadHex(Math.max(0,hexState.offset-hexState.length),hexState.hits);
+ $("#hexNext").onclick=()=>loadHex(hexState.offset+hexState.length,hexState.hits);
  $("#hexClose").onclick=()=>box.classList.add("hidden");
  $("#hexGo").onclick=()=>{
   let v=$("#hexJump").value.trim(),n=0;
   if(/^0x/i.test(v))n=parseInt(v.slice(2),16);
   else if(/[a-f]/i.test(v))n=parseInt(v,16);
   else n=parseInt(v,10);
-  loadHex(Number.isFinite(n)?n:0);
+  loadHex(Number.isFinite(n)?n:0,hexState.hits);
  };
  $("#hexJump").onkeydown=e=>{if(e.key=="Enter")$("#hexGo").click()};
+ $("#hexFind").onclick=hexSearch;
+ $("#hexSearch").onkeydown=e=>{if(e.key=="Enter")hexSearch()};
+ $("#hexPrevHit").onclick=()=>hexHitStep(-1);
+ $("#hexNextHit").onclick=()=>hexHitStep(1);
+ $("#hexUndo").onclick=hexUndo;
+ $("#hexRedo").onclick=hexRedo;
+ $("#hexDiff").onclick=showHexDiff;
+ $("#hexRestore").onclick=restoreOriginal;
  $("#hexApply").onclick=applyHex;
  box.oninput=e=>{
   if(!e.target.classList.contains("hb"))return;
   let v=e.target.value.toUpperCase().replace(/[^0-9A-F]/g,"").slice(0,2);
   e.target.value=v;
   const off=+e.target.dataset.off,orig=e.target.dataset.orig;
+  pushHexUndo();
   e.target.classList.toggle("edited",v!==orig);
   if(v.length===2&&v!==orig)hexState.edits.set(off,v);else hexState.edits.delete(off);
-  const tr=e.target.closest("tr"),asc=tr.querySelector(".asc");
-  let s="";tr.querySelectorAll(".hb").forEach(inp=>{const x=inp.value;s+=x.length===2?String.fromCharCode(parseInt(x,16)):"."});
-  asc.textContent=s;
+  updateAsc(e.target.closest("tr"));
   if(v.length===2){
-   const all=[...tr.querySelectorAll(".hb")],idx=all.indexOf(e.target);
+   const all=[...e.target.closest("tr").querySelectorAll(".hb")],idx=all.indexOf(e.target);
    if(idx>=0&&idx<all.length-1)all[idx+1].focus();
   }
  };
+}
+function updateAsc(tr){
+ if(!tr)return;const asc=tr.querySelector(".asc");if(!asc)return;
+ let s="";tr.querySelectorAll(".hb").forEach(inp=>{const x=inp.value;s+=x.length===2?String.fromCharCode(parseInt(x,16)):"."});
+ asc.textContent=s;
+}
+function pushHexUndo(){
+ hexState.undo.push(new Map(hexState.edits));
+ if(hexState.undo.length>200)hexState.undo.shift();
+ hexState.redo=[];
+}
+function syncHexInputs(){
+ document.querySelectorAll("#hexBox .hb").forEach(inp=>{
+  const off=+inp.dataset.off,v=hexState.edits.get(off)||inp.dataset.orig;
+  inp.value=v;inp.classList.toggle("edited",hexState.edits.has(off)&&v!==inp.dataset.orig);
+ });
+ document.querySelectorAll("#hexBox tr").forEach(updateAsc);
+}
+function hexUndo(){
+ if(!hexState.undo.length)return;
+ hexState.redo.push(new Map(hexState.edits));
+ hexState.edits=hexState.undo.pop();syncHexInputs();
+}
+function hexRedo(){
+ if(!hexState.redo.length)return;
+ hexState.undo.push(new Map(hexState.edits));
+ hexState.edits=hexState.redo.pop();syncHexInputs();
+}
+async function hexSearch(){
+ const q=$("#hexSearch").value.trim(),mode=$("#hexMode").value,info=$("#hexHitInfo");
+ if(!q){info.textContent="Pola kosong";return}
+ info.textContent="mencari...";
+ const r=await (await fetch(`/api/hex/search/${cur.id}?q=${encodeURIComponent(q)}&mode=${mode}`)).json();
+ if(r.error){info.textContent=r.error;return}
+ hexState.hitsList=r.matches||[];hexState.hitIndex=-1;hexState.hitLen=r.length||1;
+ if(!hexState.hitsList.length){info.textContent="tidak ditemukan";return}
+ hexHitStep(1);
+}
+async function hexHitStep(d){
+ const L=hexState.hitsList||[];if(!L.length)return;
+ hexState.hitIndex=(hexState.hitIndex+d+L.length)%L.length;
+ const off=L[hexState.hitIndex],hits=[];
+ for(let i=0;i<(hexState.hitLen||1);i++)hits.push(off+i);
+ const info=$("#hexHitInfo");if(info)info.textContent=`hasil ${hexState.hitIndex+1}/${L.length}`;
+ await loadHex(Math.max(0,off-off%16),hits);
+}
+async function showHexDiff(){
+ const box=$("#hexDiffBox");if(!box)return;
+ box.innerHTML='<div class="scan"></div>';
+ const r=await (await fetch(`/api/hexdiff/${cur.id}`)).json();
+ if(r.error){box.innerHTML=`<p class="err">${esc(r.error)}</p>`;return}
+ if(!r.available){box.innerHTML='<p class="hexhint">Belum ada perubahan manual. Salinan asli dibuat saat patch pertama diterapkan.</p>';return}
+ if(!r.range_count){box.innerHTML='<p class="hexhint">File saat ini identik dengan salinan asli.</p>';return}
+ box.innerHTML=`<p class="hexhint" style="margin-top:10px">${r.changed_bytes} byte berbeda vs asli (${r.range_count} rentang). Klik baris untuk lompat.</p>
+  <div class="difftable"><table><tr><th>Offset</th><th>Asli</th><th>Sekarang</th></tr>${r.ranges.slice(0,80).map(x=>`<tr class="structrow" data-off="${x.offset}"><td class="mono">0x${x.offset.toString(16).toUpperCase()}</td><td class="mono bad">${esc(x.before_hex)}${x.truncated?" …":""}</td><td class="mono" style="color:var(--ok)">${esc(x.after_hex)}${x.truncated?" …":""}</td></tr>`).join("")}</table></div>`;
+ box.querySelectorAll(".structrow").forEach(tr=>tr.onclick=()=>toggleHex(+tr.dataset.off));
+}
+async function restoreOriginal(){
+ if(!confirm("Kembalikan file ke salinan asli? Semua perubahan manual akan hilang."))return;
+ const r=await post("/api/restore",{id:cur.id});
+ if(r.error){$("#hexDiffBox").innerHTML=`<p class="err">${esc(r.error)}</p>`;return}
+ cur=r;render(r);
 }
 async function applyHex(){
  const edits=[...hexState.edits.entries()].map(([offset,hex])=>({offset,hex}));

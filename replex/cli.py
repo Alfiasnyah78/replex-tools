@@ -81,7 +81,10 @@ def do_repair(path, out_dir, force=None, ask=True):
         return r
     body = "\n".join(f"[green]+[/] {n}" for n in r["notes"])
     status = "[bold green]PULIH - struktur valid[/]" if r.get("fixed") else "[bold #ffb454]PARSIAL - cek manual hasilnya[/]"
-    con.print(Panel(f"{status}\n\n{body}\n\n[bold]Output:[/] {r['output']}", title="Hasil repair", border_style="green"))
+    rep = r.get("report") or {}
+    conf = rep.get("confidence", "-")
+    changed = (rep.get("diff") or {}).get("changed_bytes", "-")
+    con.print(Panel(f"{status}\nKeyakinan: [bold]{conf}[/]  -  byte berubah: [bold]{changed}[/]\n\n{body}\n\n[bold]Output:[/] {r['output']}", title="Hasil repair", border_style="green"))
     if r.get("after") and r["after"]["issues"]:
         for i in r["after"]["issues"]: con.print(f"  [#ffb454]sisa:[/] {i}")
     return r

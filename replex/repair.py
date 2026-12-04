@@ -1,5 +1,6 @@
 """Engine repair. Tiap repairer: fn(data, notes, ctx) -> bytes."""
-import io, os, re, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
+import io, json, os, re, shutil, sqlite3, struct, subprocess, tempfile, zipfile, zlib
+from . import report as rpt
 from . import signatures as sg
 from .structure import analyze, explain
 
@@ -515,6 +516,225 @@ def repair_sqlite(d, notes, ctx):
             notes.append("Isi DB tidak bisa dibaca; hanya header yang diperbaiki")
     return bytes(b)
 
+# ------------------------------------------------------------------ TIFF / ICO
+TIF_TYPE_SIZE = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8}
+TIF_NUM_FMT = {1: "B", 3: "H", 4: "I", 6: "b", 8: "h", 9: "i", 11: "f", 12: "d"}
+TIF_SIGS = (b"II*\x00", b"MM\x00*")
+
+def _tif_unpack(en, raw, typ, cnt):
+    fmt = TIF_NUM_FMT.get(typ)
+    if not fmt or cnt <= 0:
+        return None
+    need = struct.calcsize(en + fmt * cnt)
+    if len(raw) < need:
+        return None
+    try:
+        return list(struct.unpack(en + fmt * cnt, raw[:need]))
+    except struct.error:
+        return None
+
+def _tif_pack(en, vals, typ):
+    fmt = TIF_NUM_FMT.get(typ)
+    return struct.pack(en + fmt * len(vals), *vals) if fmt and vals else b""
+
+def repair_tif(d, notes, ctx):
+    b = bytearray(d)
+    if bytes(b[:4]) not in TIF_SIGS:
+        found = [(d.find(s), s) for s in TIF_SIGS]
+        found = [(o, s) for o, s in found if o >= 0]
+        if found:
+            off, sig = min(found)
+            b = bytearray(d[off:])
+            notes.append(f"Sampah {off} byte di depan dibuang")
+        elif len(b) >= 8:
+            b = bytearray(b"\x49\x49\x2a\x00" + d[4:])
+            notes.append("Header TIFF tidak ditemukan; header little-endian dipasang")
+        else:
+            raise RepairError("File TIFF terlalu pendek")
+    if len(b) < 8:
+        raise RepairError("File TIFF terlalu pendek")
+    en = "<" if b[:2] == b"II" else ">"
+    expect = b"II*\x00" if en == "<" else b"MM\x00*"
+    if bytes(b[:4]) != expect:
+        b[2:4] = struct.pack(en + "H", 42)
+        notes.append("Signature TIFF diperbaiki")
+    off = struct.unpack(en + "I", b[4:8])[0]
+    if not (8 <= off < len(b)):
+        off = 8
+        b[4:8] = struct.pack(en + "I", 8)
+        notes.append("Offset IFD pertama diperbaiki -> 8")
+
+    visited, ifds = set(), 0
+    while off and off not in visited:
+        if off + 2 > len(b):
+            notes.append("IFD menunjuk di luar file -> rantai diputus")
+            break
+        visited.add(off); ifds += 1
+        n = struct.unpack(en + "H", b[off:off + 2])[0]
+        if n > 4096:
+            notes.append(f"Jumlah entri IFD tidak wajar ({n}) -> rantai diputus")
+            break
+        pos = off + 2
+        if pos + 12 * n + 4 > len(b):
+            notes.append("IFD terpotong (tidak cukup byte)")
+            break
+        offsets_ent, counts_ent = None, None
+        for k in range(n):
+            epos = pos + 12 * k
+            tag, typ, cnt = struct.unpack(en + "HHI", b[epos:epos + 8])
+            unit = TIF_TYPE_SIZE.get(typ)
+            if not unit or cnt <= 0 or cnt > 10_000_000:
+                continue
+            total = unit * cnt
+            if total <= 4:
+                vpos, raw = epos + 8, bytes(b[epos + 8:epos + 8 + total])
+            else:
+                vpos = struct.unpack(en + "I", b[epos + 8:epos + 12])[0]
+                if vpos < 8 or vpos + total > len(b):
+                    notes.append(f"Tag {tag}: data ({total} byte) di luar file")
+                    continue
+                raw = bytes(b[vpos:vpos + total])
+            vals = _tif_unpack(en, raw, typ, cnt)
+            if vals is None:
+                continue
+            if tag in (273, 324):
+                offsets_ent = [vals, typ, vpos, total, epos]
+            elif tag in (279, 325):
+                counts_ent = [vals, typ, vpos, total, epos]
+
+        if offsets_ent and counts_ent and len(offsets_ent[0]) == len(counts_ent[0]):
+            ovals, otyp = offsets_ent[0], offsets_ent[1]
+            cvals, ctyp, cpos, ctotal, cepos = counts_ent
+            changed = False
+            for i, o in enumerate(ovals):
+                c = cvals[i]
+                if o < 8 or o >= len(b):
+                    notes.append(f"Strip/tile offset {i} tidak valid ({o})")
+                    continue
+                if c <= 0 or o + c > len(b):
+                    cvals[i] = max(0, len(b) - o)
+                    changed = True
+            if changed:
+                ctyp2 = ctyp
+                raw = _tif_pack(en, cvals, ctyp2)
+                target = cepos + 8 if ctotal <= 4 else cpos
+                if len(raw) and target + len(raw) <= len(b):
+                    b[target:target + len(raw)] = raw
+                    notes.append("Strip/tile byte counts disesuaikan dengan ukuran file")
+
+        npos = pos + 12 * n
+        nxt = struct.unpack(en + "I", b[npos:npos + 4])[0]
+        if nxt and (nxt < 8 or nxt >= len(b)):
+            notes.append("Offset IFD berikutnya tidak valid -> rantai diputus")
+            b[npos:npos + 4] = struct.pack(en + "I", 0)
+            nxt = 0
+        off = nxt
+
+    if ifds == 0:
+        raise RepairError("Tidak ada IFD TIFF yang bisa dibaca")
+    notes.append(f"Struktur TIFF dipindai: {ifds} IFD")
+    try:
+        from PIL import Image, ImageFile
+        ImageFile.LOAD_TRUNCATED_IMAGES = True
+        im = Image.open(io.BytesIO(bytes(b)))
+        im.load()
+        notes.append(f"Pillow membaca gambar {im.width}x{im.height}")
+    except Exception as e:
+        notes.append(f"Pillow belum bisa membaca penuh: {e}")
+    return bytes(b)
+
+def _ico_dims(d, off):
+    try:
+        if d[off:off + 8] == b"\x89PNG\r\n\x1a\n" and d[off + 12:off + 16] == b"IHDR":
+            return struct.unpack(">II", d[off + 16:off + 24])
+        if struct.unpack("<I", d[off:off + 4])[0] == 40:
+            w, h = struct.unpack("<ii", d[off + 4:off + 12])
+            return w, max(0, h // 2)
+    except struct.error:
+        pass
+    return None
+
+def repair_ico(d, notes, ctx):
+    if len(d) < 6:
+        raise RepairError("File ICO terlalu pendek")
+    b = bytearray(d)
+    if bytes(b[:4]) != b"\x00\x00\x01\x00":
+        b[0:4] = b"\x00\x00\x01\x00"
+        notes.append("Header ICONDIR diperbaiki")
+
+    cands = []
+    i = 0
+    while True:
+        p = d.find(b"\x89PNG\r\n\x1a\n", i)
+        if p < 0:
+            break
+        cands.append(p); i = p + 1
+    i = 0
+    while True:
+        p = d.find(b"\x28\x00\x00\x00", i)
+        if p < 0:
+            break
+        if p + 40 <= len(d):
+            w, h = struct.unpack("<ii", d[p + 4:p + 12])
+            planes = struct.unpack("<H", d[p + 12:p + 14])[0]
+            if 0 < w <= 1024 and 0 < h <= 2048 and planes in (0, 1):
+                cands.append(p)
+        i = p + 1
+    cands = sorted(set(cands))
+
+    count = struct.unpack("<H", b[4:6])[0]
+    if count == 0 or count > 256 or 6 + 16 * count > len(b):
+        count = len(cands) or 1
+        b[4:6] = struct.pack("<H", count)
+        notes.append(f"Jumlah entri ICO diperbaiki -> {count}")
+    hdr = 6 + 16 * count
+    if hdr > len(b):
+        raise RepairError("Header ICO melebihi ukuran file")
+
+    used, changed = set(), 0
+    for idx in range(count):
+        base = 6 + 16 * idx
+        off = struct.unpack("<I", b[base + 12:base + 16])[0]
+        size = struct.unpack("<I", b[base + 8:base + 12])[0]
+        if off < hdr or off >= len(b) or off in used:
+            pick = next((c for c in cands if c >= hdr and c not in used), None)
+            if pick is None:
+                notes.append(f"Entri ICO {idx}: offset gambar tidak bisa dipulihkan")
+                continue
+            off = pick
+        used.add(off)
+        nxt = next((c for c in cands if c > off), None)
+        limit = nxt if nxt else len(b)
+        if d[off:off + 8] == b"\x89PNG\r\n\x1a\n":
+            e = d.find(b"IEND", off)
+            if e > 0:
+                limit = min(limit, e + 8)
+        if size <= 0 or off + size > len(b) or off + size > limit:
+            size = max(0, limit - off)
+            notes.append(f"Ukuran gambar ICO {idx} disesuaikan")
+        dims = _ico_dims(d, off)
+        if dims:
+            W, H = dims
+            nw = 0 if W >= 256 else max(1, min(255, W))
+            nh = 0 if H >= 256 else max(1, min(255, H))
+            if b[base] != nw or b[base + 1] != nh:
+                b[base] = nw; b[base + 1] = nh; changed += 1
+        ns, no = struct.pack("<I", size), struct.pack("<I", off)
+        if bytes(b[base + 8:base + 12]) != ns or bytes(b[base + 12:base + 16]) != no:
+            b[base + 8:base + 12] = ns
+            b[base + 12:base + 16] = no
+            changed += 1
+    if changed:
+        notes.append(f"Direktori ICO diperbaiki ({changed} field)")
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(bytes(b)))
+        im.load()
+        notes.append(f"Pillow membaca icon {im.width}x{im.height}")
+    except Exception as e:
+        notes.append(f"Pillow belum bisa membaca icon: {e}")
+    return bytes(b)
+
 # ------------------------------------------------------------------ media (ffmpeg)
 def repair_media(d, notes, ctx):
     if not shutil.which("ffmpeg"): raise RepairError("ffmpeg tidak terpasang (gunakan Docker image Replex)")
@@ -532,17 +752,26 @@ def repair_media(d, notes, ctx):
 
 ENGINES = {"png": repair_png, "jpg": repair_jpg, "gif": repair_gif, "bmp": repair_bmp, "pdf": repair_pdf, "zip": repair_zip,
            "gz": repair_gz, "wav": repair_riff, "avi": repair_riff, "webp": repair_riff, "sqlite": repair_sqlite,
+           "tif": repair_tif, "ico": repair_ico,
            "mp4": repair_media, "mkv": repair_media, "mp3": repair_media, "flac": repair_media, "ogg": repair_media}
 RIFF_MEDIA_FALLBACK = {"avi"}
+
+def _save_report(out_dir, base, report):
+    try:
+        with open(os.path.join(out_dir, base + ".report.json"), "w", encoding="utf-8") as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
 
 # ------------------------------------------------------------------ main
 def repair_file(path, out_dir, force=None):
     os.makedirs(out_dir, exist_ok=True)
     data = open(path, "rb").read()
+    original = data
     base, ext = os.path.splitext(os.path.basename(path)); ext = ext.lstrip(".").lower()
     before = analyze(path)
     notes, ctx = [], {"ext": ext}
-    det, exp, loose = sg.detect(data), sg.by_ext(ext), sg.detect_loose(data)
+    det, exp, loose = sg.detect(data), sg.by_ext(ext), sg.detect_loose(data, ext)
     if force:
         target = sg.by_key(force)
         if not target:
@@ -575,7 +804,10 @@ def repair_file(path, out_dir, force=None):
         out_name = f"{base}.fixed.{ctx['ext']}"
         open(os.path.join(out_dir, out_name), "wb").write(data)
         notes.append(f"Engine repair mendalam untuk {target['name']} belum tersedia; hanya header yang dipulihkan")
-        return {"ok": True, "partial": True, "output": os.path.join(out_dir, out_name), "notes": notes, "before": before, "after": None}
+        report = rpt.build(before, None, original, data, target["key"], notes, partial=True)
+        _save_report(out_dir, base, report)
+        return {"ok": True, "partial": True, "output": os.path.join(out_dir, out_name), "notes": notes,
+                "before": before, "after": None, "report": report}
     try:
         res = fn(data, notes, ctx)
     except RepairError as e:
@@ -589,4 +821,7 @@ def repair_file(path, out_dir, force=None):
     open(out_path, "wb").write(res)
     after = analyze(out_path)
     if not notes: notes.append("Tidak ada perubahan yang diperlukan")
-    return {"ok": True, "output": out_path, "notes": notes, "before": before, "after": after, "fixed": after["health"] == "ok"}
+    report = rpt.build(before, after, original, res, target["key"], notes)
+    _save_report(out_dir, base, report)
+    return {"ok": True, "output": out_path, "notes": notes, "before": before, "after": after,
+            "fixed": after["health"] == "ok", "report": report}

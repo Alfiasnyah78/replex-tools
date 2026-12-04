@@ -68,8 +68,13 @@ def detect(data):
     hits = [s for s in SIGS if match_at(data, s)]
     return max(hits, key=_sig_len) if hits else None
 
-def detect_loose(data):
-    """Deteksi tipe dari pola struktur internal saat magic byte di offset 0 rusak."""
+def detect_loose(data, ext=None):
+    """Deteksi tipe dari pola struktur internal saat magic byte di offset 0 rusak.
+
+    Bila ``ext`` diberikan dan cocok dengan signature yang dikenal, ekstensi
+    dipakai sebagai penentu terakhir setelah pola struktural yang kuat gagal.
+    Ini mencegah file ICO dikira PNG hanya karena berisi gambar PNG tertanam.
+    """
     head = data[:65536]
     # PNG: signature sebagian benar, atau ada chunk IHDR/IDAT yang masih terbaca
     if data[:1] == b"\x89" and any(m in head[:4096] for m in (b"IHDR", b"IDAT", b"IEND")):
@@ -84,6 +89,33 @@ def detect_loose(data):
                     return by_key("png")
         except struct.error:
             pass
+    # TIFF: header endian parsial atau IFD yang masih masuk akal
+    if len(data) >= 8 and data[:2] in (b"II", b"MM"):
+        en = "<" if data[:2] == b"II" else ">"
+        if data[2:4] in (b"*\x00", b"\x00*"):
+            return by_key("tif")
+        off = struct.unpack(en + "I", data[4:8])[0]
+        if 8 <= off < len(data) - 2:
+            n = struct.unpack(en + "H", data[off:off + 2])[0]
+            if 0 < n <= 512 and off + 2 + 12 * n <= len(data):
+                return by_key("tif")
+    # ICO: ICONDIR valid (type=1, jumlah entri wajar)
+    if len(data) >= 6 and struct.unpack("<H", data[2:4])[0] == 1:
+        count = struct.unpack("<H", data[4:6])[0]
+        if 0 < count <= 256 and 6 + 16 * count <= len(data):
+            return by_key("ico")
+    # magic kuat tepat di awal (header hanya sedikit bergeser / rusak)
+    strong = [(b"PK\x03\x04", "zip"), (b"%PDF-", "pdf"), (b"\xff\xd8\xff", "jpg"),
+              (b"GIF87a", "gif"), (b"GIF89a", "gif"), (b"SQLite format 3", "sqlite"),
+              (b"fLaC", "flac"), (b"OggS", "ogg"), (b"RIFF", "wav")]
+    for pat, key in strong:
+        if data[:len(pat)] == pat:
+            return by_key(key)
+    # Ekstensi eksplisit menang atas pola tertanam yang lemah.
+    if ext:
+        exp = by_ext(ext)
+        if exp:
+            return exp
     patterns = [
         (b"IHDR", "png"), (b"IDAT", "png"), (b"IEND", "png"),
         (b"\xff\xd8", "jpg"), (b"\xff\xe0", "jpg"), (b"\xff\xdb", "jpg"), (b"\xff\xc0", "jpg"),

@@ -203,14 +203,16 @@ def _remote_answer(question, context, history):
         if role in ("user", "assistant") and content:
             messages.append({"role": role, "content": content})
     messages.append({"role": "user", "content": f"Konteks analisa file:\n{context_text}\n\nPertanyaan: {question}"})
-    body = json.dumps({"model": model, "messages": messages, "temperature": 0.4, "max_tokens": 800}).encode()
-    req = urllib.request.Request(
-        base + "/chat/completions", data=body,
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"},
-        method="POST")
+    body = json.dumps({"model": model, "messages": messages, "temperature": 0.4, "max_tokens": 1000}).encode()
+    headers = {"Content-Type": "application/json", "Authorization": f"Bearer {key}"}
+    # OpenRouter memakai dua header ini untuk atribusi (opsional).
+    headers["HTTP-Referer"] = os.environ.get("REPLEX_AI_REFERER", "http://localhost:8989")
+    headers["X-Title"] = os.environ.get("REPLEX_AI_TITLE", "Replex")
+    req = urllib.request.Request(base + "/chat/completions", data=body, headers=headers, method="POST")
     with urllib.request.urlopen(req, timeout=45) as r:
         data = json.loads(r.read().decode())
-    return data["choices"][0]["message"]["content"].strip()
+    content = data["choices"][0]["message"].get("content")
+    return content.strip() if content else None
 
 
 def answer(question, context=None, history=None):
